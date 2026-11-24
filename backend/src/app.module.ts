@@ -34,6 +34,7 @@ import { RelancesModule } from './modules/pilotage/relances/relances.module';
 import { SavModule } from './modules/pilotage/sav/sav.module';
 import { AssistantModule } from './modules/ia/assistant/assistant.module';
 import { DevisIaModule } from './modules/ia/devis-ia/devis-ia.module';
+import { OcrModule } from './modules/ia/ocr/ocr.module';
 import { PrixMarcheModule } from './modules/commercial/prix-marche/prix-marche.module';
 import { PortailsModule } from './modules/portails/portails.module';
 import { WorkflowModule } from './modules/workflow/workflow.module';
@@ -109,6 +110,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AssistantModule,
     // ── IA (Step 15): proposition de lignes de devis à partir d'une description ──
     DevisIaModule,
+    OcrModule,
     PrixMarcheModule, // 29/10
 
     // ── application mobile (16/11, lot B1): push; session longue (refresh) dans AuthModule ──
