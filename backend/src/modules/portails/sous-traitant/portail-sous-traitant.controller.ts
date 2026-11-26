@@ -14,7 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type AuthUser, CurrentUser, Roles } from '../../../common';
 import { Role } from '../../../generated/prisma/client';
@@ -32,6 +32,7 @@ import { PortailSousTraitantService } from './portail-sous-traitant.service';
 /** Portal of a SOUS_TRAITANT account. Every route is scoped to the job sites opened to him. */
 @ApiTags('Portail sous-traitant')
 @Roles(Role.SOUS_TRAITANT)
+@ApiBearerAuth()
 @Controller('portail/sous-traitant')
 export class PortailSousTraitantController {
   constructor(

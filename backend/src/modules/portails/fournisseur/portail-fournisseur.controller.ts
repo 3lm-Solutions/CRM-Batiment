@@ -9,7 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, Roles } from '../../../common';
 import { Role } from '../../../generated/prisma/client';
 import { QueryCommandesPortailDto, ReponseFournisseurDto } from './portail-fournisseur.dto';
@@ -18,6 +18,7 @@ import { PortailFournisseurService } from './portail-fournisseur.service';
 /** Portal of a FOURNISSEUR account: his own orders only. */
 @ApiTags('Portail fournisseur')
 @Roles(Role.FOURNISSEUR)
+@ApiBearerAuth()
 @Controller('portail/fournisseur')
 export class PortailFournisseurController {
   constructor(private readonly portail: PortailFournisseurService) {}

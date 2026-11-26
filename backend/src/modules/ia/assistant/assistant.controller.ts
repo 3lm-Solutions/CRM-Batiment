@@ -12,7 +12,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type AuthUser, CurrentUser, Public, Roles } from '../../../common';
 import { Role } from '../../../generated/prisma/client';
@@ -105,6 +105,7 @@ const COMMERCIAL = [Role.ADMIN, Role.TECHNICO, Role.ASSISTANTE];
 
 /** Back-office: chatbot prospects and their qualification (spec P1). */
 @ApiTags('Assistant IA — prospects')
+@ApiBearerAuth()
 @Roles(...COMMERCIAL)
 @Controller('assistant/prospects')
 export class ProspectsController {
@@ -188,6 +189,7 @@ export class ProspectsController {
 
 /** Knowledge base of the assistant: ADMIN writes, TECHNICO and ASSISTANTE read (RBAC matrix). */
 @ApiTags('Assistant IA — base de connaissances')
+@ApiBearerAuth()
 @Roles(Role.ADMIN)
 @Controller('assistant/connaissances')
 export class ConnaissancesController {

@@ -10,13 +10,14 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ALL_ROLES, type AuthUser, CurrentUser, Roles, STAFF } from '../../../common';
 import { UploadFichierDto } from './fichiers.dto';
 import { FichiersService } from './fichiers.service';
 import type { UploadedBinary } from './upload.config';
 
 @ApiTags('Fichiers')
+@ApiBearerAuth()
 @Controller('fichiers')
 export class FichiersController {
   constructor(private readonly fichiers: FichiersService) {}

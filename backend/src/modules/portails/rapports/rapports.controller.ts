@@ -12,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MAX_PHOTOS_PER_RAPPORT, type UploadedBinary } from '../../core/storage/upload.config';
 import { type AuthUser, CurrentUser, Roles, STAFF } from '../../../common';
 import { Role } from '../../../generated/prisma/client';
@@ -24,6 +24,7 @@ const REVIEWERS = [Role.ADMIN, Role.ASSISTANTE, Role.CHEF_CHANTIER];
 
 /** Office / chef side of the sous-traitant site reports. */
 @ApiTags('Rapports de chantier')
+@ApiBearerAuth()
 @Controller()
 export class RapportsController {
   constructor(private readonly rapports: RapportsService) {}

@@ -30,6 +30,10 @@ async function bootstrap(): Promise<void> {
       )
       .setVersion('1.0')
       .addBearerAuth()
+      // Every route sends the token from « Authorize » (padlock everywhere): without this, the
+      // controllers that forgot @ApiBearerAuth() (portails, fichiers, rapports…) were called
+      // without the Authorization header → 401 in Swagger only. Public routes ignore the header.
+      .addSecurityRequirements('bearer')
       .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
   }

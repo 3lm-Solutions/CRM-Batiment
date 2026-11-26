@@ -12,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type AuthUser, BUREAU, CurrentUser, Public, Roles } from '../../../common';
 import type { UploadedBinary } from '../../core/storage/upload.config';
@@ -28,6 +28,7 @@ const IMAGES = { default: { limit: 300, ttl: 60_000 } };
 
 /** Office: send / list / revoke the link of a client's online space. */
 @ApiTags('Espace client')
+@ApiBearerAuth()
 @Roles(...BUREAU)
 @Controller('clients/:clientId/espace')
 export class EspaceClientAdminController {
