@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -11,7 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { PaginationQueryDto, ToStringArray, Trim, TrimOrNull } from '../../../common';
+import { IsSignaturePng, PaginationQueryDto, ToStringArray, Trim, TrimOrNull } from '../../../common';
 import {
   SavTicketCategorie,
   SavTicketPriorite,
@@ -214,4 +215,110 @@ export class SavDoublonsQueryDto {
   @IsInt()
   @Min(1)
   chantierId?: number;
+}
+
+// -- interventions (CDC SAV 4.5 / 11) --
+
+export class PlanifierInterventionDto {
+  @ApiPropertyOptional({ description: 'Technicien (membre actif de l’équipe)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  technicienId?: number;
+
+  @ApiProperty({ description: 'Début du créneau (ISO)' })
+  @IsDateString()
+  debut: string;
+
+  @ApiProperty({ description: 'Fin du créneau (ISO)' })
+  @IsDateString()
+  fin: string;
+
+  @ApiPropertyOptional({ description: 'Consignes : accès, matériel à prévoir' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  @TrimOrNull()
+  consignes?: string | null;
+}
+
+export class ReplanifierInterventionDto extends PlanifierInterventionDto {
+  @ApiProperty({ description: 'Motif du report (envoyé au client)' })
+  @IsString()
+  @Trim()
+  @IsNotEmpty({ message: 'Le motif est obligatoire.' })
+  @MaxLength(1000)
+  motif: string;
+}
+
+export class TerminerInterventionDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  @TrimOrNull()
+  diagnostic?: string | null;
+
+  @ApiProperty({ description: 'Travaux réalisés (compte rendu obligatoire)' })
+  @IsString()
+  @Trim()
+  @IsNotEmpty({ message: 'Décrivez les travaux réalisés.' })
+  @MaxLength(5000)
+  travaux: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  @TrimOrNull()
+  piecesUtilisees?: string | null;
+}
+
+export class AnnulerInterventionDto {
+  @ApiProperty()
+  @IsString()
+  @Trim()
+  @IsNotEmpty({ message: 'Le motif est obligatoire.' })
+  @MaxLength(1000)
+  motif: string;
+}
+
+export class SignerInterventionDto {
+  @ApiProperty({ description: 'Nom de la personne qui signe' })
+  @IsString()
+  @Trim()
+  @IsNotEmpty({ message: 'Le nom du signataire est obligatoire.' })
+  @MaxLength(150)
+  signataireNom: string;
+
+  @IsSignaturePng()
+  signatureBase64: string;
+
+  @ApiProperty({ description: 'false = le client signe avec des réserves' })
+  @IsBoolean()
+  accepte: boolean;
+
+  @ApiPropertyOptional({ description: 'Obligatoire si le client n’accepte pas' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  @TrimOrNull()
+  reserves?: string | null;
+}
+
+export const PHASES_PHOTO = ['AVANT', 'PENDANT', 'APRES'] as const;
+export type PhasePhoto = (typeof PHASES_PHOTO)[number];
+
+/** Multipart fields sent with the photos of a visit (CDC SAV 4.7) */
+export class PhotosInterventionDto {
+  @ApiProperty({ enum: PHASES_PHOTO })
+  @IsIn(PHASES_PHOTO, { message: 'Phase : AVANT, PENDANT ou APRES.' })
+  phase: PhasePhoto;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  @TrimOrNull()
+  legende?: string | null;
 }

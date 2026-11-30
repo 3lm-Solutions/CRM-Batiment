@@ -8,19 +8,19 @@ import { formatDate, formatDateTime, fullName } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
 import { SAV_CATEGORIES, useAddSavNote, useSavAction, useSavTicket, type SavAction, type SavStatut } from './api';
 import { SavFormModal } from './SavFormModal';
+import { SavInterventionsCard } from './SavInterventionsCard';
 import { SavPhotosCard } from './SavPhotosCard';
 
 type Act = { action: SavAction; label: string; variant?: 'primary' | 'outline' | 'success' | 'danger' };
-const PLANIFIER: Act = { action: 'planifier', label: 'Planifier', variant: 'outline' };
 const RESOUDRE: Act = { action: 'resoudre', label: 'Résoudre', variant: 'success' };
 const CLOTURER: Act = { action: 'cloturer', label: 'Clôturer', variant: 'outline' };
 const REJETER: Act = { action: 'rejeter', label: 'Rejeter', variant: 'outline' };
 const ACTIONS: Record<SavStatut, Act[]> = {
-  A_QUALIFIER: [{ action: 'qualifier', label: 'Qualifier' }, PLANIFIER, { action: 'attente-client', label: 'Demander des infos', variant: 'outline' }, REJETER],
-  OUVERT: [{ action: 'prendre-en-charge', label: 'Prendre en charge' }, PLANIFIER, RESOUDRE, CLOTURER, REJETER],
-  PLANIFIE: [{ action: 'prendre-en-charge', label: 'Démarrer l’intervention' }, RESOUDRE, { action: 'attente-client', label: 'En attente du client', variant: 'outline' }, CLOTURER, REJETER],
-  EN_COURS: [RESOUDRE, PLANIFIER, { action: 'attente-client', label: 'En attente du client', variant: 'outline' }, CLOTURER, REJETER],
-  EN_ATTENTE_CLIENT: [{ action: 'prendre-en-charge', label: 'Reprendre' }, PLANIFIER, RESOUDRE, CLOTURER, REJETER],
+  A_QUALIFIER: [{ action: 'qualifier', label: 'Qualifier' }, { action: 'attente-client', label: 'Demander des infos', variant: 'outline' }, REJETER],
+  OUVERT: [{ action: 'prendre-en-charge', label: 'Prendre en charge' }, RESOUDRE, CLOTURER, REJETER],
+  PLANIFIE: [{ action: 'prendre-en-charge', label: 'Prendre en charge' }, RESOUDRE, { action: 'attente-client', label: 'En attente du client', variant: 'outline' }, CLOTURER, REJETER],
+  EN_COURS: [RESOUDRE, { action: 'attente-client', label: 'En attente du client', variant: 'outline' }, CLOTURER, REJETER],
+  EN_ATTENTE_CLIENT: [{ action: 'prendre-en-charge', label: 'Reprendre' }, RESOUDRE, CLOTURER, REJETER],
   RESOLU: [{ action: 'cloturer', label: 'Clôturer' }, { action: 'rouvrir', label: 'Rouvrir', variant: 'outline' }],
   REJETE: [{ action: 'rouvrir', label: 'Rouvrir', variant: 'outline' }],
   CLOTURE: [],
@@ -86,6 +86,7 @@ export function SavDetailPage() {
             <CardHeader title="Description" description={`Ouvert le ${formatDateTime(t.createdAt)} par ${t.createur ? fullName(t.createur) : 'le client (espace en ligne)'}`} />
             <p className="whitespace-pre-line p-5 text-sm">{t.description}</p>
           </Card>
+          <SavInterventionsCard ticket={t} />
           <SavPhotosCard ticketId={t.id} photos={t.photos ?? []} readOnly={t.statut === 'CLOTURE'} />
           <Card>
             <CardHeader

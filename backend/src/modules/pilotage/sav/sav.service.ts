@@ -11,6 +11,7 @@ import {
 import {
   Prisma,
   Role,
+  SavInterventionStatut,
   SavTicketCategorie,
   SavTicketStatut,
 } from '../../../generated/prisma/client';
@@ -20,7 +21,13 @@ import { FICHIER_SELECT, FichiersService } from '../../core/storage/fichiers.ser
 import type { UploadedBinary } from '../../core/storage/upload.config';
 import { savSuiviClientMail } from '../../core/mail/templates/portails.templates';
 import {
+  AnnulerInterventionDto,
   CreateSavTicketDto,
+  PhotosInterventionDto,
+  PlanifierInterventionDto,
+  ReplanifierInterventionDto,
+  SignerInterventionDto,
+  TerminerInterventionDto,
   QuerySavDto,
   ResoudreSavDto,
   SavNoteDto,
@@ -45,12 +52,25 @@ const INCLUDE = {
     orderBy: { createdAt: 'asc' },
     include: { user: { select: { id: true, nom: true, prenom: true } } },
   },
-  photos: { orderBy: { createdAt: 'asc' }, select: { ...FICHIER_SELECT, uploadedById: true } },
+  // Ticket photos only; those of a visit are listed under it
+  photos: {
+    where: { savInterventionId: null },
+    orderBy: { createdAt: 'asc' },
+    select: { ...FICHIER_SELECT, uploadedById: true },
+  },
+  interventions: {
+    orderBy: { debut: 'asc' },
+    include: {
+      technicien: { select: { id: true, nom: true, prenom: true } },
+      photos: { orderBy: { createdAt: 'asc' }, select: { ...FICHIER_SELECT, uploadedById: true, savPhase: true, legende: true } },
+    },
+  },
 } satisfies Prisma.SavTicketInclude;
 
 /** Photos per ticket (C42 of 21/10): enough to show the problem, small enough for a phone upload. */
 export const MAX_PHOTOS_PAR_TICKET = 10;
 export const MAX_PHOTOS_CLIENT = 5;
+export const MAX_PHOTOS_PAR_INTERVENTION = 12;
 
 @Injectable()
 export class SavService {
@@ -237,6 +257,204 @@ export class SavService {
     return this.findOne(user, id);
   }
 
+  // ── interventions (CDC SAV 4.5 / 11): visits of a technician, several per ticket ──
+
+  async planifierIntervention(user: AuthUser, id: number, dto: PlanifierInterventionDto) {
+    const ticket = await this.findOne(user, id);
+    if (['RESOLU', 'CLOTURE', 'REJETE'].includes(ticket.statut))
+      throw new BusinessException(
+        'TICKET_FERME',
+        'Rouvrez le ticket avant de planifier une intervention.',
+      );
+    const { debut, fin } = await this.assertCreneau(user, dto);
+    await this.prisma.savIntervention.create({
+      data: {
+        ticketId: id,
+        technicienId: dto.technicienId ?? null,
+        debut,
+        fin,
+        consignes: dto.consignes ?? null,
+        createdById: user.id,
+      },
+    });
+    const message = `Intervention prévue le ${creneau(debut, fin)}.`;
+    // The ticket follows: « Planifié » (and the client is emailed the date)
+    if (ticket.statut !== 'PLANIFIE' && SavMachine.can(ticket.statut, 'PLANIFIE'))
+      return this.transition(user, id, 'PLANIFIE', { note: message, visibleClient: true });
+    return this.addNote(user, id, { contenu: message, visibleClient: true });
+  }
+
+  async replanifierIntervention(user: AuthUser, iid: number, dto: ReplanifierInterventionDto) {
+    const i = await this.intervention(user, iid, ['PLANIFIEE']);
+    const technicienId = dto.technicienId ?? i.technicienId ?? undefined;
+    const { debut, fin } = await this.assertCreneau(user, { ...dto, technicienId }, iid);
+    await this.prisma.savIntervention.update({
+      where: { id: iid },
+      data: {
+        debut,
+        fin,
+        technicienId: technicienId ?? null,
+        ...(dto.consignes !== undefined && { consignes: dto.consignes }),
+        motif: dto.motif,
+        nbReports: { increment: 1 },
+      },
+    });
+    // CDC 4.5: the move is kept in the history; CDC 4.9: the client is told the new date
+    return this.addNote(user, i.ticketId, {
+      contenu: `Intervention du ${creneau(i.debut, i.fin)} reportée au ${creneau(debut, fin)}. Motif : ${dto.motif}`,
+      visibleClient: true,
+    });
+  }
+
+  async demarrerIntervention(user: AuthUser, iid: number) {
+    const i = await this.intervention(user, iid, ['PLANIFIEE']);
+    await this.prisma.savIntervention.update({
+      where: { id: iid },
+      data: { statut: 'EN_COURS', demarreeAt: new Date(), technicienId: i.technicienId ?? user.id },
+    });
+    const ticket = await this.findOne(user, i.ticketId);
+    if (ticket.statut !== 'EN_COURS' && SavMachine.can(ticket.statut, 'EN_COURS'))
+      return this.transition(user, i.ticketId, 'EN_COURS');
+    return ticket;
+  }
+
+  async terminerIntervention(user: AuthUser, iid: number, dto: TerminerInterventionDto) {
+    const i = await this.intervention(user, iid, ['PLANIFIEE', 'EN_COURS']);
+    const now = new Date();
+    await this.prisma.savIntervention.update({
+      where: { id: iid },
+      data: {
+        statut: 'REALISEE',
+        diagnostic: dto.diagnostic ?? null,
+        travaux: dto.travaux,
+        piecesUtilisees: dto.piecesUtilisees ?? null,
+        demarreeAt: i.demarreeAt ?? now,
+        realiseeAt: now,
+        technicienId: i.technicienId ?? user.id,
+      },
+    });
+    // The responsable checks the report, then resolves the ticket or plans another visit
+    return this.addNote(user, i.ticketId, { contenu: `Intervention réalisée. Travaux : ${dto.travaux}` });
+  }
+
+  /** CDC SAV 4.8: the client signs the report of a finished visit, or signs with reservations. */
+  async signerIntervention(user: AuthUser, iid: number, dto: SignerInterventionDto) {
+    const i = await this.intervention(user, iid, ['REALISEE']);
+    if (i.signeeAt)
+      throw new BusinessException('DEJA_SIGNEE', 'Ce compte rendu est déjà signé.');
+    if (!dto.accepte && !dto.reserves)
+      throw new BusinessException(
+        'RESERVES_REQUISES',
+        'Indiquez les réserves du client.',
+      );
+    await this.prisma.savIntervention.update({
+      where: { id: iid },
+      data: {
+        signatureClientBase64: dto.signatureBase64,
+        signataireNom: dto.signataireNom,
+        signeeAt: new Date(),
+        clientAccepte: dto.accepte,
+        reservesClient: dto.accepte ? null : dto.reserves,
+      },
+    });
+    // Traceability in the follow-up; reservations go to the responsable, who decides the next step
+    return this.addNote(user, i.ticketId, {
+      contenu: dto.accepte
+        ? `Compte rendu signé par ${dto.signataireNom} : intervention acceptée.`
+        : `Compte rendu signé par ${dto.signataireNom} AVEC RÉSERVES : ${dto.reserves}`,
+    });
+  }
+
+  /** CDC SAV 4.7: photos of a visit, tagged before / during / after, with a caption. */
+  async photosIntervention(
+    user: AuthUser,
+    iid: number,
+    photos: UploadedBinary[] | undefined,
+    dto: PhotosInterventionDto,
+  ) {
+    const i = await this.intervention(user, iid, ['PLANIFIEE', 'EN_COURS', 'REALISEE']);
+    if (!photos?.length) throw new BusinessException('FICHIER_MANQUANT', 'Aucune photo reçue.');
+    const deja = await this.prisma.fichier.count({ where: { savInterventionId: iid } });
+    if (deja + photos.length > MAX_PHOTOS_PAR_INTERVENTION)
+      throw new BusinessException(
+        'TROP_DE_PHOTOS',
+        `${MAX_PHOTOS_PAR_INTERVENTION} photos au maximum par intervention (déjà ${deja}).`,
+      );
+    const ticket = await this.prisma.savTicket.findUniqueOrThrow({
+      where: { id: i.ticketId },
+      select: { chantierId: true },
+    });
+    for (const photo of photos) {
+      const f = await this.fichiers.create(
+        user,
+        photo,
+        { savTicketId: i.ticketId, chantierId: ticket.chantierId ?? undefined },
+        undefined,
+        { imagesOnly: true },
+      );
+      await this.prisma.fichier.update({
+        where: { id: f.id },
+        data: { savInterventionId: iid, savPhase: dto.phase, legende: dto.legende ?? null },
+      });
+    }
+    return this.findOne(user, i.ticketId);
+  }
+
+  async annulerIntervention(user: AuthUser, iid: number, dto: AnnulerInterventionDto) {
+    const i = await this.intervention(user, iid, ['PLANIFIEE', 'EN_COURS']);
+    await this.prisma.savIntervention.update({
+      where: { id: iid },
+      data: { statut: 'ANNULEE', motif: dto.motif },
+    });
+    return this.addNote(user, i.ticketId, {
+      contenu: `Intervention du ${creneau(i.debut, i.fin)} annulée. Motif : ${dto.motif}`,
+      visibleClient: true,
+    });
+  }
+
+  /** The intervention, within the user's tickets, in one of the expected states. */
+  private async intervention(user: AuthUser, iid: number, statuts: SavInterventionStatut[]) {
+    const i = await this.prisma.savIntervention.findFirst({
+      where: { id: iid, ticket: this.scope(user) },
+      include: { ticket: { select: { statut: true } } },
+    });
+    if (!i) throw new NotFoundException(`Intervention #${iid} introuvable`);
+    if (i.ticket.statut === 'CLOTURE')
+      throw new BusinessException('TICKET_CLOTURE', 'Le ticket est clôturé.');
+    if (!statuts.includes(i.statut))
+      throw new BusinessException(
+        'INTERVENTION_STATUT',
+        'Cette action n’est plus possible pour cette intervention.',
+      );
+    return i;
+  }
+
+  /** Valid slot, valid technician, and no overlap with his other visits (CDC 4.5: conflicts). */
+  private async assertCreneau(user: AuthUser, dto: PlanifierInterventionDto, exclude?: number) {
+    const debut = new Date(dto.debut);
+    const fin = new Date(dto.fin);
+    if (!(fin > debut))
+      throw new BusinessException('CRENEAU_INVALIDE', 'La fin doit être après le début.');
+    if (!dto.technicienId) return { debut, fin };
+    await this.assertAssignee(user.companyId, dto.technicienId);
+    const conflit = await this.prisma.savIntervention.findFirst({
+      where: {
+        technicienId: dto.technicienId,
+        statut: { in: ['PLANIFIEE', 'EN_COURS'] },
+        debut: { lt: fin },
+        fin: { gt: debut },
+        ...(exclude && { id: { not: exclude } }),
+      },
+      select: { debut: true, fin: true, ticket: { select: { reference: true } } },
+    });
+    if (conflit)
+      throw new BusinessException(
+        'CRENEAU_OCCUPE',
+        `Ce technicien a déjà une intervention le ${creneau(conflit.debut, conflit.fin)} (${conflit.ticket.reference}).`,
+      );
+    return { debut, fin };
+  }
+
   // ── client online space (Step 11) ───────────────────────────────────────
 
   /**
@@ -313,7 +531,12 @@ export class SavService {
   async ajouterPhotos(user: AuthUser, id: number, photos: UploadedBinary[] | undefined) {
     const ticket = await this.prisma.savTicket.findFirst({
       where: { id, ...this.scope(user) },
-      select: { id: true, statut: true, chantierId: true, _count: { select: { photos: true } } },
+      select: {
+        id: true,
+        statut: true,
+        chantierId: true,
+        _count: { select: { photos: { where: { savInterventionId: null } } } },
+      },
     });
     if (!ticket) throw new NotFoundException(`Ticket #${id} introuvable`);
     if (ticket.statut === 'CLOTURE')
@@ -618,4 +841,18 @@ export class SavService {
       assignedToId: t.assignedToId,
     } satisfies SavEvent);
   }
+}
+
+const TZ = 'Europe/Paris';
+/** « mardi 3 décembre de 09:00 à 11:00 » */
+function creneau(debut: Date, fin: Date) {
+  const jour = debut.toLocaleDateString('fr-FR', {
+    timeZone: TZ,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const h = (d: Date) =>
+    d.toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  return `${jour} de ${h(debut)} à ${h(fin)}`;
 }

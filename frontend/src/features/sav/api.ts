@@ -46,6 +46,7 @@ export interface SavTicket extends Omit<SavListItem, 'client'> {
   historique?: { id: number; statut: SavStatut; createdAt: string; user: Person | null }[];
   /** Photos (C42 of 21/10); uploadedById null = sent by the client from his space */
   photos?: SavPhoto[];
+  interventions?: SavIntervention[];
 }
 
 export interface SavPhoto {
@@ -173,3 +174,68 @@ export const useSavDoublons = (clientId: number | null, chantierId: number | nul
     enabled: enabled && (!!clientId || !!chantierId),
     queryFn: async () => (await api.get<SavDoublon[]>('/sav/doublons', { params: { clientId: clientId ?? undefined, chantierId: chantierId ?? undefined } })).data,
   });
+
+// -- interventions (CDC SAV 4.5 / 11): visits of a technician, several per ticket --
+export type InterventionStatut = 'PLANIFIEE' | 'EN_COURS' | 'REALISEE' | 'ANNULEE';
+export const INTERVENTION_STATUTS: Record<InterventionStatut, { label: string; tone: 'blue' | 'amber' | 'green' | 'slate' }> = {
+  PLANIFIEE: { label: 'Planifiée', tone: 'blue' },
+  EN_COURS: { label: 'En cours', tone: 'amber' },
+  REALISEE: { label: 'Réalisée', tone: 'green' },
+  ANNULEE: { label: 'Annulée', tone: 'slate' },
+};
+
+export interface SavIntervention {
+  id: number;
+  debut: string;
+  fin: string;
+  statut: InterventionStatut;
+  consignes: string | null;
+  diagnostic: string | null;
+  travaux: string | null;
+  piecesUtilisees: string | null;
+  motif: string | null;
+  nbReports: number;
+  realiseeAt: string | null;
+  signatureClientBase64: string | null;
+  signataireNom: string | null;
+  signeeAt: string | null;
+  clientAccepte: boolean | null;
+  reservesClient: string | null;
+  technicien: Person | null;
+  photos?: SavInterventionPhoto[];
+}
+
+export interface CreneauInput { technicienId?: number; debut: string; fin: string; consignes?: string | null }
+
+export const usePlanifierIntervention = (ticketId: number) =>
+  useSavWrite(async (v: CreneauInput) => (await api.post<SavTicket>(`/sav/${ticketId}/interventions`, v)).data);
+
+export type InterventionAction =
+  | { iid: number; action: 'replanifier'; body: CreneauInput & { motif: string } }
+  | { iid: number; action: 'demarrer'; body?: undefined }
+  | { iid: number; action: 'terminer'; body: { diagnostic?: string | null; travaux: string; piecesUtilisees?: string | null } }
+  | { iid: number; action: 'annuler'; body: { motif: string } }
+  | { iid: number; action: 'signer'; body: { signataireNom: string; signatureBase64: string; accepte: boolean; reserves: string | null } };
+
+export const useInterventionAction = () =>
+  useSavWrite(async ({ iid, action, body }: InterventionAction) => (await api.post<SavTicket>(`/sav/interventions/${iid}/${action}`, body ?? {})).data);
+
+// CDC SAV 4.7: photos of a visit, before / during / after
+export type PhasePhoto = 'AVANT' | 'PENDANT' | 'APRES';
+export const PHASES_PHOTO: Record<PhasePhoto, string> = { AVANT: 'Avant', PENDANT: 'Pendant', APRES: 'Après' };
+export const MAX_PHOTOS_PAR_INTERVENTION = 12;
+export interface SavInterventionPhoto extends SavPhoto { savPhase: PhasePhoto | null; legende: string | null }
+
+export function useAddInterventionPhotos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ iid, files, phase, legende }: { iid: number; files: File[]; phase: PhasePhoto; legende: string }) => {
+      const form = new FormData();
+      files.forEach((f) => form.append('photos', f));
+      form.append('phase', phase);
+      if (legende.trim()) form.append('legende', legende.trim());
+      return (await api.post<SavTicket>(`/sav/interventions/${iid}/photos`, form, { timeout: 120_000 })).data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sav'] }),
+  });
+}

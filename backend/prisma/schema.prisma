@@ -143,6 +143,7 @@ model User {
   savTicketsCrees      SavTicket[]            @relation("SavTicketCreateur")
   savTicketsAssignes   SavTicket[]            @relation("SavTicketAssigne")
   savTicketNotes       SavTicketNote[]
+  savInterventions     SavIntervention[]      @relation("SavInterventionTechnicien")
   savTicketHistorique  SavTicketHistorique[]
   relances             Relance[]
   demoRequestsAssignes DemoRequest[]          @relation("DemoRequestAssigne")
@@ -1338,12 +1339,53 @@ model SavTicket {
   notes      SavTicketNote[]
   historique SavTicketHistorique[]
   photos     Fichier[]
+  interventions SavIntervention[]
 
   @@index([companyId, statut, priorite])
   @@index([companyId, createdAt])
   @@index([clientId])
   @@index([assignedToId])
   @@map("sav_tickets")
+}
+
+/// CDC SAV 4.5 / 11: one visit of a technician for a ticket. A ticket can have several in a row.
+model SavIntervention {
+  id            Int                    @id @default(autoincrement())
+  ticketId      Int
+  technicienId  Int?
+  debut         DateTime
+  fin           DateTime
+  statut        SavInterventionStatut  @default(PLANIFIEE)
+  /// Address details, access code, material to bring…
+  consignes     String?
+  /// Report written by the technician (required to mark it done)
+  diagnostic    String?
+  travaux       String?
+  piecesUtilisees String?
+  /// Reason of the last postponement or of the cancellation
+  motif         String?
+  /// How many times the visit was moved (CDC: rescheduling keeps the history)
+  nbReports     Int                    @default(0)
+  demarreeAt    DateTime?
+  realiseeAt    DateTime?
+  /// CDC SAV 4.8: the client signs the report on site (tablet / phone), or states his reservations
+  signatureClientBase64 String?
+  signataireNom String?
+  signeeAt      DateTime?
+  /// false = the client signed with reservations (work not accepted as is)
+  clientAccepte Boolean?
+  reservesClient String?
+  createdById   Int?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  photos     Fichier[]
+  ticket     SavTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  technicien User?     @relation("SavInterventionTechnicien", fields: [technicienId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@index([technicienId, debut])
+  @@map("sav_interventions")
 }
 
 model SavTicketNote {
@@ -1586,6 +1628,10 @@ model Fichier {
   rapportId    Int?
   /// Photo of an after-sales ticket (C42 of 21/10): sent by the client from his space or added by the team
   savTicketId  Int?
+  /// CDC SAV 4.7: photo of one visit, tagged AVANT | PENDANT | APRES, with a caption
+  savInterventionId Int?
+  savPhase     String?
+  legende      String?
   uploadedById Int?
   createdAt    DateTime @default(now())
 
@@ -1593,6 +1639,7 @@ model Fichier {
   chantier   Chantier?               @relation(fields: [chantierId], references: [id], onDelete: SetNull)
   rapport    RapportChantier?        @relation(fields: [rapportId], references: [id], onDelete: Cascade)
   savTicket  SavTicket?              @relation(fields: [savTicketId], references: [id], onDelete: Cascade)
+  savIntervention SavIntervention?   @relation(fields: [savInterventionId], references: [id], onDelete: Cascade)
   uploadedBy User?                   @relation("FichierAuteur", fields: [uploadedById], references: [id], onDelete: SetNull)
   document   DocumentChantier?
   assurances AssuranceSousTraitant[]
@@ -1603,6 +1650,7 @@ model Fichier {
   @@index([chantierId])
   @@index([rapportId])
   @@index([savTicketId])
+  @@index([savInterventionId])
   @@map("fichiers")
 }
 
@@ -1889,6 +1937,13 @@ enum PaiementStatut {
   EN_ATTENTE
   REGLE
   ANNULE
+}
+
+enum SavInterventionStatut {
+  PLANIFIEE
+  EN_COURS
+  REALISEE
+  ANNULEE
 }
 
 enum SavTicketStatut {
