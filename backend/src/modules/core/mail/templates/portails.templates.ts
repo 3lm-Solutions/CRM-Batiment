@@ -152,3 +152,38 @@ export function alerteClientChefMail(p: {
   ].join('\n');
   return { subject, html, text };
 }
+
+/** Satisfaction survey sent when an after-sales ticket is closed: one click on a star opens the page. */
+export function savEnqueteMail(p: {
+  clientNom: string;
+  entreprise: string;
+  reference: string;
+  titre: string;
+  url: string;
+  expiresAt: Date;
+}): RenderedMail {
+  const subject = `Votre avis sur notre intervention — ${p.reference}`;
+  const stars = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<a href="${escapeHtml(`${p.url}?note=${n}`)}" style="font-size:30px;color:#f59e0b;text-decoration:none;padding:0 4px;" title="${n} / 5">★</a>`,
+    )
+    .join('');
+  const html = layout(
+    'Votre avis compte',
+    `<p>Bonjour ${escapeHtml(p.clientNom)},</p>
+     <p>Votre demande <strong>${escapeHtml(p.reference)}</strong> (${escapeHtml(p.titre)}) est maintenant clôturée.
+        Êtes-vous satisfait de la prise en charge par ${escapeHtml(p.entreprise)} ?</p>
+     <p style="margin:20px 0;">${stars}</p>
+     ${button(p.url, 'Donner mon avis')}
+     <p style="font-size:13px;color:#6b7280;">Cela prend moins d'une minute. Lien personnel, valable jusqu'au ${escapeHtml(formatDate(p.expiresAt))}.</p>`,
+  );
+  const text = [
+    `Bonjour ${p.clientNom},`,
+    '',
+    `Votre demande ${p.reference} (${p.titre}) est clôturée.`,
+    `Donnez-nous votre avis (note de 1 à 5) : ${p.url}`,
+    `Lien valable jusqu'au ${formatDate(p.expiresAt)}.`,
+  ].join('\n');
+  return { subject, html, text };
+}

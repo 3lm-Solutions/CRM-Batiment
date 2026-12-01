@@ -47,6 +47,7 @@ export interface SavTicket extends Omit<SavListItem, 'client'> {
   /** Photos (C42 of 21/10); uploadedById null = sent by the client from his space */
   photos?: SavPhoto[];
   interventions?: SavIntervention[];
+  enquete?: SavEnquete | null;
 }
 
 export interface SavPhoto {
@@ -239,3 +240,35 @@ export function useAddInterventionPhotos() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sav'] }),
   });
 }
+
+/** Satisfaction survey sent when the ticket is closed (one per ticket). */
+export interface SavEnquete {
+  id: number;
+  envoyeeAt: string;
+  expiresAt: string;
+  reponduAt: string | null;
+  note: number | null;
+  commentaire: string | null;
+}
+
+export interface SavSatisfactionStats {
+  jours: number;
+  envoyees: number;
+  reponses: number;
+  tauxReponse: number | null;
+  moyenne: number | null;
+  repartition: { note: number; nombre: number }[];
+  mecontents: {
+    note: number;
+    commentaire: string | null;
+    reponduAt: string;
+    ticket: { id: number; reference: string; titre: string; client: Person };
+  }[];
+}
+
+export const useSavSatisfaction = (jours: number, enabled: boolean) =>
+  useQuery({
+    queryKey: ['sav', 'enquetes', 'stats', jours],
+    enabled,
+    queryFn: async () => (await api.get<SavSatisfactionStats>('/sav/enquetes/stats', { params: { jours } })).data,
+  });

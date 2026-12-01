@@ -42,6 +42,7 @@ import { StockPage } from '@/features/stock/StockPage';
 import { UsersPage } from '@/features/users/UsersPage';
 import { SettingsPage } from '@/features/company/SettingsPage';
 import { PublicFacturePage } from '@/features/public/PublicFacturePage';
+import { SavEnquetePage } from '@/features/public/SavEnquetePage';
 import { PlanningPage } from '@/features/planning/PlanningPage';
 import { PointagesPage } from '@/features/pointages/PointagesPage';
 import { StHeuresPage } from '@/features/portail-st/StHeuresPage';
@@ -86,6 +87,8 @@ export const router = createBrowserRouter([
       // Links emailed to the client — no account
       { path: '/devis/lien/:token', element: <ClientDevisPage /> },
       { path: '/espace-client/:token', element: <EspaceClientPage /> },
+      // Satisfaction survey emailed when an after-sales ticket is closed
+      { path: '/sav/enquete/:token', element: <SavEnquetePage /> },
       // QR code printed on an invoice (21/10)
       { path: '/facture/:token', element: <PublicFacturePage /> },
       // Office preview of a client's space (full page, like the client sees it)

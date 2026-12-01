@@ -10,6 +10,7 @@ import { SAV_CATEGORIES, useAddSavNote, useSavAction, useSavTicket, type SavActi
 import { SavFormModal } from './SavFormModal';
 import { SavInterventionsCard } from './SavInterventionsCard';
 import { SavPhotosCard } from './SavPhotosCard';
+import { SavEnqueteCard } from './SavSatisfaction';
 
 type Act = { action: SavAction; label: string; variant?: 'primary' | 'outline' | 'success' | 'danger' };
 const RESOUDRE: Act = { action: 'resoudre', label: 'Résoudre', variant: 'success' };
@@ -151,6 +152,7 @@ export function SavDetailPage() {
             {t.dateResolution && <div><dt className="text-xs text-slate-500">Résolu le</dt><dd>{formatDateTime(t.dateResolution)}</dd></div>}
           </dl>
         </Card>
+        <SavEnqueteCard enquete={t.enquete} />
         {t.historique && t.historique.length > 0 && (
           <Card>
             <CardHeader title="Historique des statuts" description="Le client voit les mêmes étapes dans son espace" />

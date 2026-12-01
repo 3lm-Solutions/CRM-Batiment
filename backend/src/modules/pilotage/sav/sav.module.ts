@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { UploadMulterModule } from '../../core/storage/upload.config';
 import { SavController } from './sav.controller';
 import { SavService } from './sav.service';
+import { SavEnquetesService } from './sav-enquetes.service';
+import { PublicSavEnqueteController } from './public-sav-enquete.controller';
 
 /**
  * Exports SavService for the client online space (Step 11), which opens tickets for the client.
@@ -9,8 +11,8 @@ import { SavService } from './sav.service';
  */
 @Module({
   imports: [UploadMulterModule],
-  controllers: [SavController],
-  providers: [SavService],
+  controllers: [SavController, PublicSavEnqueteController],
+  providers: [SavService, SavEnquetesService],
   exports: [SavService],
 })
 export class SavModule {}

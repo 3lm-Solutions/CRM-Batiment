@@ -1,6 +1,8 @@
 import { Globe, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/auth-context';
+import { SavSatisfactionCard } from './SavSatisfaction';
 import { Button, Card, DataTable, ErrorState, PageHeader, Pagination, SearchInput, Select, statusOptions, StatusBadge, Tabs } from '@/components/ui';
 import { formatDate, fullName } from '@/lib/format';
 import { SAV_CATEGORIES, useSavTickets, type SavCategorie, type SavPriorite, type SavQuery, type SavStatut } from './api';
@@ -20,6 +22,8 @@ export function SavPage() {
   const [query, setQuery] = useState<SavQuery>({ page: 1, search: '', priorite: '', categorie: '', statuts: TABS[0].statuts });
   const tickets = useSavTickets(query);
   const [creating, setCreating] = useState(false);
+  const { hasRole } = useAuth();
+  const voitSatisfaction = hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV');
 
   return (
     <>
@@ -28,6 +32,7 @@ export function SavPage() {
         description="Réclamations et interventions après travaux"
         actions={<Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nouveau ticket</Button>}
       />
+      {voitSatisfaction && <div className="mb-6"><SavSatisfactionCard /></div>}
       <Tabs
         value={tab}
         onChange={(v) => {

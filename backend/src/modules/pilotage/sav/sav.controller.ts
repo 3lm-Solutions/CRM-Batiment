@@ -34,6 +34,7 @@ import {
   SavNoteDto,
   UpdateSavTicketDto,
 } from './sav.dto';
+import { SavEnquetesService } from './sav-enquetes.service';
 import { MAX_PHOTOS_PAR_INTERVENTION, MAX_PHOTOS_PAR_TICKET, SavService } from './sav.service';
 
 @ApiTags('SAV')
@@ -41,7 +42,10 @@ import { MAX_PHOTOS_PAR_INTERVENTION, MAX_PHOTOS_PAR_TICKET, SavService } from '
 @Roles(...SAV_ACCES)
 @Controller('sav')
 export class SavController {
-  constructor(private readonly sav: SavService) {}
+  constructor(
+    private readonly sav: SavService,
+    private readonly enquetes: SavEnquetesService,
+  ) {}
 
   @Get()
   findAll(@CurrentUser() user: AuthUser, @Query() query: QuerySavDto) {
@@ -55,6 +59,16 @@ export class SavController {
   })
   chantiers(@CurrentUser() user: AuthUser, @Query() query: SavChantiersQueryDto) {
     return this.sav.chantiersEligibles(user, query.clientId);
+  }
+
+  /** Before ':id'. Satisfaction surveys: average, response rate, unhappy clients. */
+  @Get('enquetes/stats')
+  // Company-wide figures: office and SAV manager, not the chef de chantier
+  @Roles(Role.ADMIN, Role.TECHNICO, Role.ASSISTANTE, Role.RESPONSABLE_SAV)
+  @ApiOperation({ summary: 'Satisfaction SAV : moyenne, taux de réponse, clients mécontents' })
+  enquetesStats(@CurrentUser() user: AuthUser, @Query('jours') jours?: string) {
+    const n = Number(jours);
+    return this.enquetes.stats(user, Number.isInteger(n) && n > 0 && n <= 730 ? n : 90);
   }
 
   /** Before ':id'. Open tickets of the same client / job site (duplicate warning). */

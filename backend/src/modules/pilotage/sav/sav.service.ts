@@ -36,6 +36,7 @@ import {
 import { type SavEvent, SavEvents } from './sav.events';
 import { SavMachine } from './sav-status';
 import { eligibiliteSav } from './sav-rules';
+import { ENQUETE_SELECT, SavEnquetesService } from './sav-enquetes.service';
 
 const INCLUDE = {
   client: { select: { id: true, nom: true, prenom: true, telephone: true } },
@@ -65,6 +66,7 @@ const INCLUDE = {
       photos: { orderBy: { createdAt: 'asc' }, select: { ...FICHIER_SELECT, uploadedById: true, savPhase: true, legende: true } },
     },
   },
+  enquete: { select: ENQUETE_SELECT },
 } satisfies Prisma.SavTicketInclude;
 
 /** Photos per ticket (C42 of 21/10): enough to show the problem, small enough for a phone upload. */
@@ -80,6 +82,7 @@ export class SavService {
     private readonly events: EventEmitter2,
     private readonly mail: MailService,
     private readonly fichiers: FichiersService,
+    private readonly enquetes: SavEnquetesService,
   ) {}
 
   async findAll(user: AuthUser, query: QuerySavDto) {
@@ -237,6 +240,8 @@ export class SavService {
     });
     // Follow-up for the client (decision G of 20/10): every status change is emailed to him
     await this.notifyClient(id, { statut: to, message: dto.visibleClient ? dto.note : null });
+    // Satisfaction survey (once per ticket) when it is closed
+    if (to === 'CLOTURE') await this.enquetes.envoyer(id);
     return this.findOne(user, id);
   }
 

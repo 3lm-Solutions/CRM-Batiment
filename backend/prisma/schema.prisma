@@ -1340,6 +1340,7 @@ model SavTicket {
   historique SavTicketHistorique[]
   photos     Fichier[]
   interventions SavIntervention[]
+  enquete       SavEnquete?
 
   @@index([companyId, statut, priorite])
   @@index([companyId, createdAt])
@@ -1386,6 +1387,26 @@ model SavIntervention {
   @@index([ticketId])
   @@index([technicienId, debut])
   @@map("sav_interventions")
+}
+
+/// CDC SAV 4.11: satisfaction survey emailed to the client when the ticket is closed (one per ticket).
+model SavEnquete {
+  id          Int       @id @default(autoincrement())
+  companyId   Int
+  ticketId    Int       @unique
+  /// sha256 of the token sent in the email link (the token itself is never stored)
+  tokenHash   String    @unique
+  envoyeeAt   DateTime  @default(now())
+  expiresAt   DateTime
+  reponduAt   DateTime?
+  /// 1 to 5
+  note        Int?
+  commentaire String?
+
+  ticket SavTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, envoyeeAt])
+  @@map("sav_enquetes")
 }
 
 model SavTicketNote {
