@@ -35,6 +35,7 @@ import {
   UpdateSavTicketDto,
 } from './sav.dto';
 import { SavEnquetesService } from './sav-enquetes.service';
+import { SavRetardsService } from './sav-retards.service';
 import { MAX_PHOTOS_PAR_INTERVENTION, MAX_PHOTOS_PAR_TICKET, SavService } from './sav.service';
 
 @ApiTags('SAV')
@@ -45,6 +46,7 @@ export class SavController {
   constructor(
     private readonly sav: SavService,
     private readonly enquetes: SavEnquetesService,
+    private readonly retards: SavRetardsService,
   ) {}
 
   @Get()
@@ -59,6 +61,14 @@ export class SavController {
   })
   chantiers(@CurrentUser() user: AuthUser, @Query() query: SavChantiersQueryDto) {
     return this.sav.chantiersEligibles(user, query.clientId);
+  }
+
+  /** Before ':id'. Overdue tickets, share solved on time, average delay (scoped like the list). */
+  @Get('retards/stats')
+  @ApiOperation({ summary: 'Échéances et retards : tickets en retard, taux dans les délais, retard moyen' })
+  retardsStats(@CurrentUser() user: AuthUser, @Query('jours') jours?: string) {
+    const n = Number(jours);
+    return this.retards.stats(user, Number.isInteger(n) && n > 0 && n <= 730 ? n : 90);
   }
 
   /** Before ':id'. Satisfaction surveys: average, response rate, unhappy clients. */

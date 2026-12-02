@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { SavSatisfactionCard } from './SavSatisfaction';
+import { SavRetardsCard } from './SavRetardsCard';
 import { Button, Card, DataTable, ErrorState, PageHeader, Pagination, SearchInput, Select, statusOptions, StatusBadge, Tabs } from '@/components/ui';
 import { formatDate, fullName } from '@/lib/format';
-import { SAV_CATEGORIES, useSavTickets, type SavCategorie, type SavPriorite, type SavQuery, type SavStatut } from './api';
+import { joursDeRetard, SAV_CATEGORIES, SAV_TERMINE, useSavTickets, type SavCategorie, type SavPriorite, type SavQuery, type SavStatut } from './api';
 import { SavFormModal } from './SavFormModal';
 
-const TABS: { value: string; label: string; statuts?: SavStatut[] }[] = [
+const TABS: { value: string; label: string; statuts?: SavStatut[]; enRetard?: boolean }[] = [
   { value: 'open', label: 'À traiter', statuts: ['A_QUALIFIER', 'OUVERT', 'PLANIFIE', 'EN_COURS', 'EN_ATTENTE_CLIENT'] },
+  { value: 'late', label: 'En retard', enRetard: true },
   { value: 'resolved', label: 'Résolus', statuts: ['RESOLU'] },
   { value: 'closed', label: 'Clôturés', statuts: ['CLOTURE'] },
   { value: 'rejected', label: 'Rejetés', statuts: ['REJETE'] },
@@ -32,12 +34,13 @@ export function SavPage() {
         description="Réclamations et interventions après travaux"
         actions={<Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nouveau ticket</Button>}
       />
+      <div className="mb-6"><SavRetardsCard onVoirTout={() => { setTab('late'); setQuery((q) => ({ ...q, statuts: undefined, enRetard: true, page: 1 })); }} /></div>
       {voitSatisfaction && <div className="mb-6"><SavSatisfactionCard /></div>}
       <Tabs
         value={tab}
         onChange={(v) => {
           setTab(v);
-          setQuery((q) => ({ ...q, statuts: TABS.find((t) => t.value === v)?.statuts, page: 1 }));
+          setQuery((q) => { const t = TABS.find((x) => x.value === v); return { ...q, statuts: t?.statuts, enRetard: t?.enRetard, page: 1 }; });
         }}
         tabs={TABS}
       />
@@ -84,8 +87,13 @@ export function SavPage() {
                 key: 'echeance',
                 header: 'Échéance',
                 cell: (t) => {
-                  const late = t.dateEcheance && new Date(t.dateEcheance) < new Date() && !['RESOLU', 'CLOTURE', 'REJETE'].includes(t.statut);
-                  return <span className={late ? 'font-semibold text-red-600' : undefined}>{formatDate(t.dateEcheance)}</span>;
+                  const retard = SAV_TERMINE.includes(t.statut) ? 0 : joursDeRetard(t);
+                  return (
+                    <div>
+                      <span className={retard ? 'font-semibold text-red-600' : undefined}>{formatDate(t.dateEcheance)}</span>
+                      {retard > 0 && <p className="text-xs font-medium text-red-600">Retard : {retard} j</p>}
+                    </div>
+                  );
                 },
               },
               { key: 'date', header: 'Ouvert le', cell: (t) => formatDate(t.createdAt) },

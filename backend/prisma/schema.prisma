@@ -1326,6 +1326,8 @@ model SavTicket {
   categorie      SavTicketCategorie @default(AUTRE)
   dateEcheance   DateTime?
   dateResolution DateTime?
+  /// Set when the overdue alert was sent (once per due date; reset when the due date changes)
+  retardNotifieAt DateTime?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -1344,6 +1346,7 @@ model SavTicket {
 
   @@index([companyId, statut, priorite])
   @@index([companyId, createdAt])
+  @@index([companyId, dateEcheance])
   @@index([clientId])
   @@index([assignedToId])
   @@map("sav_tickets")

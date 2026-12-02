@@ -70,6 +70,8 @@ export interface SavQuery {
   priorite?: SavPriorite | '';
   categorie?: SavCategorie | '';
   clientId?: number;
+  /** Open tickets past their due date */
+  enRetard?: boolean;
 }
 
 export const useSavTickets = (q: SavQuery) =>
@@ -79,7 +81,7 @@ export const useSavTickets = (q: SavQuery) =>
     queryFn: async () =>
       (
         await api.get<PaginatedResponse<SavListItem>>('/sav', {
-          params: { ...q, statuts: q.statuts?.join(',') || undefined, priorite: q.priorite || undefined, categorie: q.categorie || undefined },
+          params: { ...q, statuts: q.statuts?.join(',') || undefined, priorite: q.priorite || undefined, categorie: q.categorie || undefined, enRetard: q.enRetard || undefined },
         })
       ).data,
   });
@@ -271,4 +273,41 @@ export const useSavSatisfaction = (jours: number, enabled: boolean) =>
     queryKey: ['sav', 'enquetes', 'stats', jours],
     enabled,
     queryFn: async () => (await api.get<SavSatisfactionStats>('/sav/enquetes/stats', { params: { jours } })).data,
+  });
+
+/** Open statuses: the due date still runs. */
+export const SAV_TERMINE: SavStatut[] = ['RESOLU', 'CLOTURE', 'REJETE'];
+
+/** Whole days past the due date (0 = not late). Same rule as the API: an open ticket is measured today, a finished one at its resolution. */
+export function joursDeRetard(t: { statut: SavStatut; dateEcheance: string | null; dateResolution?: string | null }, now = Date.now()): number {
+  if (!t.dateEcheance) return 0;
+  const fin = SAV_TERMINE.includes(t.statut) ? (t.dateResolution ? new Date(t.dateResolution).getTime() : null) : now;
+  if (fin === null) return 0;
+  const ms = fin - new Date(t.dateEcheance).getTime();
+  return ms > 0 ? Math.ceil(ms / 86_400_000) : 0;
+}
+
+export interface SavRetardsStats {
+  jours: number;
+  enRetard: number;
+  tickets: {
+    id: number;
+    reference: string;
+    titre: string;
+    statut: SavStatut;
+    priorite: SavPriorite;
+    dateEcheance: string;
+    joursDeRetard: number;
+    client: { id: number; nom: string };
+    assignedTo: Person | null;
+  }[];
+  resolus: number;
+  tauxDansLesDelais: number | null;
+  retardMoyenJours: number | null;
+}
+
+export const useSavRetards = (jours: number) =>
+  useQuery({
+    queryKey: ['sav', 'retards', 'stats', jours],
+    queryFn: async () => (await api.get<SavRetardsStats>('/sav/retards/stats', { params: { jours } })).data,
   });

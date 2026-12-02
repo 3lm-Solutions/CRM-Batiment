@@ -1,0 +1,5 @@
+# Local only: port 5433 is taken by another PostgreSQL on this PC, so the database listens on 5434 (see DATABASE_URL in .env).
+services:
+  postgres:
+    ports: !override
+      - '127.0.0.1:5434:5432'

@@ -28,7 +28,7 @@ export function SavEnqueteCard({ enquete }: { enquete: SavEnquete | null | undef
       <div className="space-y-2 p-5 text-sm">
         {enquete.reponduAt && enquete.note ? (
           <>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Stars note={enquete.note} size="size-5" />
               <span className="font-semibold">{enquete.note}/5</span>
               {enquete.note <= SEUIL_MECONTENT && <Badge tone="red">Client mécontent</Badge>}

@@ -36,6 +36,7 @@ import {
 import { type SavEvent, SavEvents } from './sav.events';
 import { SavMachine } from './sav-status';
 import { eligibiliteSav } from './sav-rules';
+import { echeanceParDefaut, SAV_TERMINE } from './sav-delais';
 import { ENQUETE_SELECT, SavEnquetesService } from './sav-enquetes.service';
 
 const INCLUDE = {
@@ -98,6 +99,10 @@ export class SavService {
           categorie: query.categorie,
           clientId: query.clientId,
           assignedToId: query.assignedToId,
+          ...(query.enRetard && {
+            dateEcheance: { lt: new Date() },
+            statut: { notIn: SAV_TERMINE, ...(query.statuts?.length && { in: query.statuts }) },
+          }),
           ...(query.search && {
             OR: [
               { reference: { contains: query.search, mode: 'insensitive' } },
@@ -168,6 +173,10 @@ export class SavService {
       const created = await tx.savTicket.create({
         data: {
           ...dto,
+          // Due date: the one given, else the default delay of the priority
+          dateEcheance: dto.dateEcheance
+            ? new Date(dto.dateEcheance)
+            : echeanceParDefaut(dto.priorite ?? 'NORMALE', new Date()),
           companyId: user.companyId,
           createurId: user.id,
           reference: await this.references.next(ReferencePrefix.SAV, user.companyId, tx),
@@ -197,7 +206,26 @@ export class SavService {
       throw new BusinessException('TICKET_CLOTURE', 'Un ticket clôturé ne se modifie plus.');
     await this.assertAssignee(user.companyId, dto.assignedToId);
 
-    const updated = await this.prisma.savTicket.update({ where: { id }, data: dto });
+    // A new priority moves the due date (from the creation), unless a date is given at the same time
+    // `new Date`: a date-only value ("2026-12-01") passes @IsDateString but Prisma wants a full ISO date
+    const dateEcheance =
+      dto.dateEcheance !== undefined
+        ? dto.dateEcheance ? new Date(dto.dateEcheance) : null
+        : dto.priorite && dto.priorite !== ticket.priorite
+          ? echeanceParDefaut(dto.priorite, ticket.createdAt)
+          : undefined;
+    const echeanceChange =
+      dateEcheance !== undefined &&
+      (dateEcheance?.getTime() ?? null) !== (ticket.dateEcheance?.getTime() ?? null);
+    const updated = await this.prisma.savTicket.update({
+      where: { id },
+      data: {
+        ...dto,
+        dateEcheance,
+        // New due date: a new overdue alert will be due if it is missed too
+        ...(echeanceChange && { retardNotifieAt: null }),
+      },
+    });
     if (dto.assignedToId && dto.assignedToId !== ticket.assignedTo?.id)
       this.emit(SavEvents.ASSIGNE, updated);
     return this.findOne(user, id);
@@ -497,6 +525,8 @@ export class SavService {
           titre: input.titre,
           description: input.description,
           categorie: input.categorie ?? 'AUTRE',
+          // Normal priority until the team qualifies it
+          dateEcheance: echeanceParDefaut('NORMALE', new Date()),
           origine: 'ESPACE_CLIENT',
           // Sent by the client: the team checks it first (CDC 4.1)
           statut: 'A_QUALIFIER',

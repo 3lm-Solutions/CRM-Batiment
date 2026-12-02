@@ -3,6 +3,7 @@ import { UploadMulterModule } from '../../core/storage/upload.config';
 import { SavController } from './sav.controller';
 import { SavService } from './sav.service';
 import { SavEnquetesService } from './sav-enquetes.service';
+import { SavRetardsService } from './sav-retards.service';
 import { PublicSavEnqueteController } from './public-sav-enquete.controller';
 
 /**
@@ -12,7 +13,7 @@ import { PublicSavEnqueteController } from './public-sav-enquete.controller';
 @Module({
   imports: [UploadMulterModule],
   controllers: [SavController, PublicSavEnqueteController],
-  providers: [SavService, SavEnquetesService],
+  providers: [SavService, SavEnquetesService, SavRetardsService],
   exports: [SavService],
 })
 export class SavModule {}

@@ -72,7 +72,8 @@ export function SavFormModal({ open, onClose, ticket, onSaved }: { open: boolean
                   priorite,
                   categorie,
                   assignedToId: assignedToId ? Number(assignedToId) : ticket ? null : undefined,
-                  dateEcheance: fromDateInput(echeance) ?? (ticket ? null : undefined),
+                  // Sent only if changed: else the API sets it from the priority (default delay)
+                  dateEcheance: echeance === toDateInput(ticket?.dateEcheance) ? undefined : (fromDateInput(echeance) ?? null),
                 },
                 {
                   onSuccess: (t) => {
@@ -135,7 +136,7 @@ export function SavFormModal({ open, onClose, ticket, onSaved }: { open: boolean
           <Select label="Priorité" options={statusOptions('priorite')} value={priorite} onChange={(e) => setPriorite(e.target.value as SavPriorite)} />
           <Select label="Catégorie" options={Object.entries(SAV_CATEGORIES).map(([value, label]) => ({ value, label }))} value={categorie} onChange={(e) => setCategorie(e.target.value as SavCategorie)} />
           <Select label="Assigné à" placeholder="Personne" options={(staff.data ?? []).map((u) => ({ value: u.id, label: fullName(u) }))} value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)} />
-          <Input label="Échéance" type="date" value={echeance} onChange={(e) => setEcheance(e.target.value)} />
+          <Input label="Échéance" type="date" hint={ticket ? 'Changer la priorité recalcule l’échéance si vous ne la modifiez pas.' : 'Vide : 1 j si urgente, 3 j haute, 7 j normale, 15 j basse.'} value={echeance} onChange={(e) => setEcheance(e.target.value)} />
         </div>
         {save.isError && <p role="alert" className="text-sm text-red-600">{errorMessage(save.error)}</p>}
       </div>

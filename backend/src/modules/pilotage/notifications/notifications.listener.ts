@@ -15,7 +15,7 @@ import {
   type RapportEvent,
   type TacheAvanceeEvent,
 } from '../../portails/portails.events';
-import { type SavEvent, SavEvents } from '../sav/sav.events';
+import { type SavEvent, SavEvents, type SavRetardEvent } from '../sav/sav.events';
 import { NotificationsService } from './notifications.service';
 
 const ASYNC = { async: true } as const;
@@ -119,6 +119,22 @@ export class NotificationsListener {
         niveau: e.priorite === 'URGENTE' ? 'ALERTE' : 'INFO',
         titre: `Ticket SAV ${e.reference}`,
         message: e.titre,
+        lien: `/sav/${e.ticketId}`,
+      },
+      [e.assignedToId],
+    );
+  }
+
+  @OnEvent(SavEvents.RETARD, ASYNC)
+  async savRetard(e: SavRetardEvent) {
+    await this.notifications.notifyRoles(
+      e.companyId,
+      [Role.ADMIN, Role.RESPONSABLE_SAV],
+      {
+        type: 'SAV_RETARD',
+        niveau: 'ALERTE',
+        titre: `Ticket SAV ${e.reference} en retard`,
+        message: `${e.titre} — échéance dépassée (${e.dateEcheance.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}).`,
         lien: `/sav/${e.ticketId}`,
       },
       [e.assignedToId],

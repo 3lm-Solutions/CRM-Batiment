@@ -12,7 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { IsSignaturePng, PaginationQueryDto, ToStringArray, Trim, TrimOrNull } from '../../../common';
+import { IsSignaturePng, PaginationQueryDto, ToBoolean, ToStringArray, Trim, TrimOrNull } from '../../../common';
 import {
   SavTicketCategorie,
   SavTicketPriorite,
@@ -147,6 +147,12 @@ export class QuerySavDto extends PaginationQueryDto {
   @IsInt()
   @Min(1)
   assignedToId?: number;
+
+  @ApiPropertyOptional({ description: 'Tickets encore ouverts dont l’échéance est dépassée' })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  enRetard?: boolean;
 }
 
 export class SavNoteDto {

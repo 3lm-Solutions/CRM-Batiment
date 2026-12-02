@@ -117,13 +117,22 @@ export class SavEnquetesService {
   /** One answer only; the conditional update protects against a double submit. */
   async repondre(token: string, note: number, commentaire?: string) {
     const e = await this.resolve(token);
-    if (e.reponduAt) throw new BusinessException('ENQUETE_DEJA_REPONDUE', 'Vous avez déjà répondu à cette enquête. Merci !');
-    if (e.expiresAt < new Date()) throw new BusinessException('ENQUETE_EXPIREE', 'Ce lien a expiré.');
+    if (e.reponduAt)
+      throw new BusinessException(
+        'ENQUETE_DEJA_REPONDUE',
+        'Vous avez déjà répondu à cette enquête. Merci !',
+      );
+    if (e.expiresAt < new Date())
+      throw new BusinessException('ENQUETE_EXPIREE', 'Ce lien a expiré.');
     const { count } = await this.prisma.savEnquete.updateMany({
       where: { id: e.id, reponduAt: null },
       data: { note, commentaire: commentaire?.trim() || null, reponduAt: new Date() },
     });
-    if (!count) throw new BusinessException('ENQUETE_DEJA_REPONDUE', 'Vous avez déjà répondu à cette enquête. Merci !');
+    if (!count)
+      throw new BusinessException(
+        'ENQUETE_DEJA_REPONDUE',
+        'Vous avez déjà répondu à cette enquête. Merci !',
+      );
     return this.view(token);
   }
 
@@ -152,7 +161,12 @@ export class SavEnquetesService {
           commentaire: true,
           reponduAt: true,
           ticket: {
-            select: { id: true, reference: true, titre: true, client: { select: { id: true, nom: true, prenom: true } } },
+            select: {
+              id: true,
+              reference: true,
+              titre: true,
+              client: { select: { id: true, nom: true, prenom: true } },
+            },
           },
         },
       }),

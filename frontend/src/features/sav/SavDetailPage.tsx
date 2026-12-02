@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorState, Loading, Pa
 import { errorMessage } from '@/lib/api';
 import { formatDate, formatDateTime, fullName } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
-import { SAV_CATEGORIES, useAddSavNote, useSavAction, useSavTicket, type SavAction, type SavStatut } from './api';
+import { joursDeRetard, SAV_CATEGORIES, SAV_TERMINE, useAddSavNote, useSavAction, useSavTicket, type SavAction, type SavStatut } from './api';
 import { SavFormModal } from './SavFormModal';
 import { SavInterventionsCard } from './SavInterventionsCard';
 import { SavPhotosCard } from './SavPhotosCard';
@@ -52,6 +52,7 @@ export function SavDetailPage() {
   if (ticket.isPending) return <Loading />;
   if (ticket.isError) return <ErrorState error={ticket.error} onRetry={() => void ticket.refetch()} />;
   const t = ticket.data;
+  const retard = joursDeRetard(t);
   const onError = (e: unknown) => toast.error(errorMessage(e));
   const run = (a: SavAction, n?: string) =>
     action.mutate({ action: a, note: n, visibleClient: a === 'resoudre' && resolutionPourClient }, { onSuccess: () => { toast.success('Ticket mis à jour'); setResolving(false); setResolution(''); setRejecting(false); setMotif(''); }, onError });
@@ -145,7 +146,7 @@ export function SavDetailPage() {
           <dl className="space-y-3 p-5 text-sm">
             <div><dt className="text-xs text-slate-500">Client</dt><dd>{voitClient ? <Link to={`/clients/${t.client.id}`} className="font-medium hover:underline">{fullName(t.client)}</Link> : <span className="font-medium">{fullName(t.client)}</span>}{t.client.telephone && ` · ${t.client.telephone}`}</dd></div>
             <div><dt className="text-xs text-slate-500">Assigné à</dt><dd>{t.assignedTo ? fullName(t.assignedTo) : '—'}</dd></div>
-            <div><dt className="text-xs text-slate-500">Échéance</dt><dd>{formatDate(t.dateEcheance)}</dd></div>
+            <div><dt className="text-xs text-slate-500">Échéance</dt><dd className="flex flex-wrap items-center gap-2">{formatDate(t.dateEcheance)}{retard > 0 && <Badge tone="red">{SAV_TERMINE.includes(t.statut) ? `Résolu avec ${retard} j de retard` : `En retard de ${retard} j`}</Badge>}</dd></div>
             {t.chantier && <div><dt className="text-xs text-slate-500">Chantier</dt><dd><Link to={`/chantiers/${t.chantier.id}`} className="text-brand-700 hover:underline dark:text-blue-300">{t.chantier.reference}</Link></dd></div>}
             {t.devis && <div><dt className="text-xs text-slate-500">Devis</dt><dd><Link to={`/devis/${t.devis.id}`} className="text-brand-700 hover:underline dark:text-blue-300">{t.devis.reference}</Link></dd></div>}
             {isBureau && t.facture && <div><dt className="text-xs text-slate-500">Facture</dt><dd><Link to={`/factures/${t.facture.id}`} className="text-brand-700 hover:underline dark:text-blue-300">{t.facture.reference ?? 'Brouillon'}</Link></dd></div>}
