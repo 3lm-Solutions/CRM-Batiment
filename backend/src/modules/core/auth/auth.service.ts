@@ -31,6 +31,15 @@ import { PasswordService } from './password.service';
 
 const INVALID_CREDENTIALS = 'Email ou mot de passe incorrect';
 const RESET_CODE_VALIDITY_MINUTES = 10;
+
+/**
+ * « Mot de passe oublié » always answers after at least this long (ms), account or not, and
+ * long enough to cover the email sending: the response time does not reveal who has an account.
+ */
+export const FORGOT_PASSWORD_MIN_MS = 2500;
+
+const attendre = (ms: number) =>
+  ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 const RESET_CODE_MAX_ATTEMPTS = 5;
 const PASSWORD_CHANGE_TOKEN_TTL = '15m';
 
@@ -137,6 +146,7 @@ export class AuthService {
   // ── Forgot password: email → 6-digit code → new password ────────────────
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const debut = Date.now();
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
 
     if (user?.actif) {
@@ -149,12 +159,16 @@ export class AuthService {
           resetCodeAttempts: 0,
         },
       });
-      // Not awaited: the response time must not depend on whether the account exists
-      void this.mail.send(
+      // Awaited: on Vercel the function is stopped as soon as it answers, so an email left
+      // running in the background never went out. send() never throws (it logs a failure).
+      await this.mail.send(
         user.email,
         passwordResetCodeMail({ code, validityMinutes: RESET_CODE_VALIDITY_MINUTES }),
       );
     }
+
+    // Same minimum duration with or without an account: the timing tells nothing either
+    await attendre(debut + FORGOT_PASSWORD_MIN_MS - Date.now());
 
     // Same answer whether the email exists or not (the old 404 let anyone list accounts)
     return { message: 'Si un compte existe pour cet email, un code de vérification a été envoyé.' };
