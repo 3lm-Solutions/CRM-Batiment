@@ -22,8 +22,6 @@ import {
 } from '../../execution/installations/installations.events';
 import { AuditService } from './audit.service';
 
-const ASYNC = { async: true } as const;
-
 /**
  * Turns domain events into audit entries. Modules emit events; none of them knows this exists.
  * Covers the spec: price changes (catalogue + quote lines), signatures and quote/invoice life.
@@ -32,7 +30,7 @@ const ASYNC = { async: true } as const;
 export class AuditListener {
   constructor(private readonly audit: AuditService) {}
 
-  @OnEvent(CATALOGUE_PRICE_CHANGED, ASYNC)
+  @OnEvent(CATALOGUE_PRICE_CHANGED)
   onCataloguePrice(e: CataloguePriceChangedEvent) {
     return this.audit.record({
       companyId: e.companyId,
@@ -45,7 +43,7 @@ export class AuditListener {
     });
   }
 
-  @OnEvent(DevisEvents.PRIX_MODIFIE, ASYNC)
+  @OnEvent(DevisEvents.PRIX_MODIFIE)
   onDevisPrice(e: DevisPriceChangedEvent) {
     return this.audit.record({
       companyId: e.companyId,
@@ -58,59 +56,59 @@ export class AuditListener {
     });
   }
 
-  @OnEvent(DevisEvents.ENVOYE, ASYNC)
+  @OnEvent(DevisEvents.ENVOYE)
   onEnvoye(e: DevisEvent) {
     return this.devis('DEVIS_ENVOYE', e);
   }
 
-  @OnEvent(DevisEvents.ACCEPTE, ASYNC)
+  @OnEvent(DevisEvents.ACCEPTE)
   onAccepte(e: DevisEvent) {
     return this.devis('DEVIS_ACCEPTE', e);
   }
 
-  @OnEvent(DevisEvents.REFUSE, ASYNC)
+  @OnEvent(DevisEvents.REFUSE)
   onRefuse(e: DevisEvent) {
     return this.devis('DEVIS_REFUSE', e);
   }
 
-  @OnEvent(DevisEvents.SIGNE, ASYNC)
+  @OnEvent(DevisEvents.SIGNE)
   onSigne(e: DevisEvent) {
     return this.devis('DEVIS_SIGNE', e);
   }
 
-  @OnEvent(DevisEvents.ANNULE, ASYNC)
+  @OnEvent(DevisEvents.ANNULE)
   onAnnule(e: DevisEvent) {
     return this.devis('DEVIS_ANNULE', e);
   }
 
   // 16/11: paper signature uploaded / rejected (validation is recorded as DEVIS_SIGNE)
-  @OnEvent(DevisEvents.SIGNE_PAPIER, ASYNC)
+  @OnEvent(DevisEvents.SIGNE_PAPIER)
   onSignePapier(e: DevisEvent) {
     return this.devis('DEVIS_SIGNE_PAPIER', e);
   }
 
-  @OnEvent(DevisEvents.SIGNATURE_PAPIER_REJETEE, ASYNC)
+  @OnEvent(DevisEvents.SIGNATURE_PAPIER_REJETEE)
   onSignaturePapierRejetee(e: DevisEvent) {
     return this.devis('DEVIS_SIGNATURE_PAPIER_REJETEE', e);
   }
 
-  @OnEvent(FactureEvents.EMISE, ASYNC)
+  @OnEvent(FactureEvents.EMISE)
   onFactureEmise(e: FactureEvent) {
     return this.facture('FACTURE_EMISE', e);
   }
 
-  @OnEvent(FactureEvents.PAYEE, ASYNC)
+  @OnEvent(FactureEvents.PAYEE)
   onFacturePayee(e: FactureEvent) {
     return this.facture('FACTURE_PAYEE', e);
   }
 
-  @OnEvent(FactureEvents.ANNULEE, ASYNC)
+  @OnEvent(FactureEvents.ANNULEE)
   onFactureAnnulee(e: FactureEvent) {
     return this.facture('FACTURE_ANNULEE', e);
   }
 
   /** C3 of 21/10: every reminder, automatic (userId null) or « Relancer maintenant ». */
-  @OnEvent(RELANCE_ENVOYEE, ASYNC)
+  @OnEvent(RELANCE_ENVOYEE)
   onRelance(e: RelanceEnvoyeeEvent) {
     return this.audit.record({
       companyId: e.companyId,
@@ -153,7 +151,7 @@ export class AuditListener {
 
   // ── lot A (18/11): checked deliveries ───────────────────────────────────
 
-  @OnEvent(ReceptionEvents.CONTROLEE, ASYNC)
+  @OnEvent(ReceptionEvents.CONTROLEE)
   onReceptionControlee(e: ReceptionEvent) {
     return this.audit.record({
       companyId: e.companyId,
@@ -165,7 +163,7 @@ export class AuditListener {
     });
   }
 
-  @OnEvent(DepenseEvents.DECIDEE, ASYNC)
+  @OnEvent(DepenseEvents.DECIDEE)
   onDepenseDecidee(e: DepenseEvent) {
     return this.audit.record({
       companyId: e.companyId,
@@ -184,7 +182,7 @@ export class AuditListener {
 
   // ── lot B (18/11): decisions on a delegated installation ────────────────
 
-  @OnEvent(INSTALLATION_EVENEMENT, ASYNC)
+  @OnEvent(INSTALLATION_EVENEMENT)
   onInstallation(e: InstallationEvent) {
     const gardees = [
       'PROPOSEE',

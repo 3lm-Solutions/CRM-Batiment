@@ -42,8 +42,9 @@ export class NotificationsService {
         });
         this.gateway.pushToUser(userId, 'notification', notification);
       }
-      // 16/11: same notification on the phones of these users (mobile app), never awaited
-      void this.push.envoyer(
+      // 16/11: same notification on the phones of these users (mobile app). Awaited (07/12):
+      // on Vercel nothing runs after the answer; envoyer() never throws (it logs a failure).
+      await this.push.envoyer(
         users.map((u) => u.id),
         { type: input.type, titre: input.titre, message: input.message, lien: input.lien },
       );

@@ -36,8 +36,6 @@ import {
 } from '../../execution/installations/installations.events';
 import { NotificationsService } from './notifications.service';
 
-const ASYNC = { async: true } as const;
-
 /** Who is told what. Every rule of "who gets notified" lives in this one file. */
 @Injectable()
 export class NotificationsListener {
@@ -46,7 +44,7 @@ export class NotificationsListener {
     private readonly prisma: PrismaService,
   ) {}
 
-  @OnEvent(DevisEvents.ACCEPTE, ASYNC)
+  @OnEvent(DevisEvents.ACCEPTE)
   async devisAccepte(e: DevisEvent) {
     await this.notifications.notifyRoles(
       e.companyId,
@@ -62,7 +60,7 @@ export class NotificationsListener {
     );
   }
 
-  @OnEvent(DevisEvents.REFUSE, ASYNC)
+  @OnEvent(DevisEvents.REFUSE)
   async devisRefuse(e: DevisEvent) {
     await this.notifications.notifyUsers(e.companyId, [await this.createur(e.devisId)], {
       type: 'DEVIS_REFUSE',
@@ -73,7 +71,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(DevisEvents.SIGNE, ASYNC)
+  @OnEvent(DevisEvents.SIGNE)
   async devisSigne(e: DevisEvent) {
     await this.notifications.notifyRoles(
       e.companyId,
@@ -90,7 +88,7 @@ export class NotificationsListener {
   }
 
   /** 05/11 (re-applied 16/11): a scan of the paper signature must be checked by an ADMIN. */
-  @OnEvent(DevisEvents.SIGNE_PAPIER, ASYNC)
+  @OnEvent(DevisEvents.SIGNE_PAPIER)
   async devisSignePapier(e: DevisEvent) {
     await this.notifications.notifyRoles(e.companyId, [Role.ADMIN], {
       type: 'DEVIS_SIGNE_PAPIER',
@@ -101,7 +99,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(DevisEvents.SIGNATURE_PAPIER_REJETEE, ASYNC)
+  @OnEvent(DevisEvents.SIGNATURE_PAPIER_REJETEE)
   async signaturePapierRejetee(e: DevisEvent) {
     const devis = await this.prisma.devis.findUnique({
       where: { id: e.devisId },
@@ -121,7 +119,7 @@ export class NotificationsListener {
   }
 
   /** Spec: alert when a quote leaves with a margin below the company threshold. */
-  @OnEvent(DevisEvents.ENVOYE, ASYNC)
+  @OnEvent(DevisEvents.ENVOYE)
   async devisEnvoye(e: DevisEvent) {
     const devis = await this.prisma.devis.findUnique({
       where: { id: e.devisId },
@@ -146,7 +144,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(SousTraitantEvents.ASSURANCE_STATUT, ASYNC)
+  @OnEvent(SousTraitantEvents.ASSURANCE_STATUT)
   async assurance(e: AssuranceStatutEvent) {
     const expired = e.statut === 'EXPIREE';
     await this.notifications.notifyRoles(e.companyId, [Role.ADMIN], {
@@ -158,7 +156,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(SavEvents.CREE, ASYNC)
+  @OnEvent(SavEvents.CREE)
   async savCree(e: SavEvent) {
     await this.notifications.notifyRoles(
       e.companyId,
@@ -174,7 +172,7 @@ export class NotificationsListener {
     );
   }
 
-  @OnEvent(SavEvents.ASSIGNE, ASYNC)
+  @OnEvent(SavEvents.ASSIGNE)
   async savAssigne(e: SavEvent) {
     await this.notifications.notifyUsers(e.companyId, [e.assignedToId], {
       type: 'SAV_ASSIGNE',
@@ -184,7 +182,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(DemoEvents.NOUVELLE, ASYNC)
+  @OnEvent(DemoEvents.NOUVELLE)
   async demo(e: DemoRequestEvent) {
     await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.TECHNICO], {
       type: 'DEMANDE_DEMO',
@@ -196,7 +194,7 @@ export class NotificationsListener {
 
   // ── assistant IA (Step 14) ──────────────────────────────────────────────
 
-  @OnEvent(AssistantEvents.PROSPECT_A_QUALIFIER, ASYNC)
+  @OnEvent(AssistantEvents.PROSPECT_A_QUALIFIER)
   async prospect(e: ProspectEvent) {
     await this.notifications.notifyRoles(
       e.companyId,
@@ -210,7 +208,7 @@ export class NotificationsListener {
     );
   }
 
-  @OnEvent(AssistantEvents.CONTACT_HUMAIN, ASYNC)
+  @OnEvent(AssistantEvents.CONTACT_HUMAIN)
   async contactHumain(e: ProspectEvent) {
     await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.ASSISTANTE], {
       type: 'CHATBOT_CONTACT_HUMAIN',
@@ -223,7 +221,7 @@ export class NotificationsListener {
 
   // ── portails (Step 11) ──────────────────────────────────────────────────
 
-  @OnEvent(PortailEvents.RAPPORT_SOUMIS, ASYNC)
+  @OnEvent(PortailEvents.RAPPORT_SOUMIS)
   async rapportSoumis(e: RapportEvent) {
     await this.notifications.notifyRoles(
       e.companyId,
@@ -238,7 +236,7 @@ export class NotificationsListener {
     );
   }
 
-  @OnEvent(PortailEvents.RAPPORT_REVU, ASYNC)
+  @OnEvent(PortailEvents.RAPPORT_REVU)
   async rapportRevu(e: RapportEvent) {
     const ok = e.statut === 'VALIDE';
     await this.notifications.notifyUsers(e.companyId, [e.auteurId], {
@@ -250,7 +248,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(PortailEvents.TACHE_AVANCEE, ASYNC)
+  @OnEvent(PortailEvents.TACHE_AVANCEE)
   async tacheAvancee(e: TacheAvanceeEvent) {
     await this.notifications.notifyUsers(e.companyId, [e.chefChantierId], {
       type: 'TACHE_AVANCEE',
@@ -263,7 +261,7 @@ export class NotificationsListener {
 
   // ── tâches (16/11, mobile lot B1) ───────────────────────────────────────
 
-  @OnEvent(TacheEvents.AFFECTEE, ASYNC)
+  @OnEvent(TacheEvents.AFFECTEE)
   async tacheAffectee(e: TacheAffecteeEvent) {
     await this.notifierParRole(e.companyId, e.userIds, e.chantierId, {
       type: 'TACHE_AFFECTEE',
@@ -272,7 +270,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(TacheEvents.COMMENTEE, ASYNC)
+  @OnEvent(TacheEvents.COMMENTEE)
   async tacheCommentee(e: TacheCommenteeEvent) {
     await this.notifierParRole(e.companyId, e.destinataires, e.chantierId, {
       type: 'TACHE_COMMENTEE',
@@ -283,7 +281,7 @@ export class NotificationsListener {
 
   // ── prospect terrain (16/11, mobile lot 1) ──────────────────────────────
 
-  @OnEvent(ProspectTerrainEvents.CREE, ASYNC)
+  @OnEvent(ProspectTerrainEvents.CREE)
   async prospectTerrain(e: ProspectTerrainCreeEvent) {
     const destinataires = await this.prisma.user.findMany({
       where: {
@@ -338,7 +336,7 @@ export class NotificationsListener {
     }
   }
 
-  @OnEvent(PortailEvents.COMMANDE_ACCUSEE, ASYNC)
+  @OnEvent(PortailEvents.COMMANDE_ACCUSEE)
   async commandeAccusee(e: CommandePortailEvent) {
     await this.commandeFournisseur(
       e,
@@ -347,7 +345,7 @@ export class NotificationsListener {
     );
   }
 
-  @OnEvent(PortailEvents.COMMANDE_EXPEDIEE, ASYNC)
+  @OnEvent(PortailEvents.COMMANDE_EXPEDIEE)
   async commandeExpediee(e: CommandePortailEvent) {
     await this.commandeFournisseur(
       e,
@@ -377,7 +375,7 @@ export class NotificationsListener {
 
   // ── livraisons vérifiées avec le bon de livraison (lot A, 18/11) ────────
 
-  @OnEvent(ReceptionEvents.ECARTS, ASYNC)
+  @OnEvent(ReceptionEvents.ECARTS)
   async receptionEcarts(e: ReceptionEvent) {
     await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.ASSISTANTE], {
       type: 'LIVRAISON_ECARTS',
@@ -389,7 +387,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(ReceptionEvents.CONTROLEE, ASYNC)
+  @OnEvent(ReceptionEvents.CONTROLEE)
   async receptionControlee(e: ReceptionEvent) {
     if (!e.auteurId || e.auteurId === e.userId) return;
     await this.notifications.notifyUsers(e.companyId, [e.auteurId], {
@@ -403,7 +401,7 @@ export class NotificationsListener {
 
   // ── factures fournisseur envoyées du terrain (lot A, 18/11) ─────────────
 
-  @OnEvent(DepenseEvents.CREEE, ASYNC)
+  @OnEvent(DepenseEvents.CREEE)
   async depenseCreee(e: DepenseEvent) {
     await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.ASSISTANTE], {
       type: 'DEPENSE_A_VALIDER',
@@ -413,7 +411,7 @@ export class NotificationsListener {
     });
   }
 
-  @OnEvent(DepenseEvents.DECIDEE, ASYNC)
+  @OnEvent(DepenseEvents.DECIDEE)
   async depenseDecidee(e: DepenseEvent) {
     if (!e.createurId || e.createurId === e.userId) return;
     await this.notifications.notifyUsers(e.companyId, [e.createurId], {
@@ -427,7 +425,7 @@ export class NotificationsListener {
   // ── installations déléguées (lot B, 18/11) ──────────────────────────────
 
   /** One rule for every action: the office (ADMIN, ASSISTANTE) and / or the installer. */
-  @OnEvent(INSTALLATION_EVENEMENT, ASYNC)
+  @OnEvent(INSTALLATION_EVENEMENT)
   async installation(e: InstallationEvent) {
     const notif = {
       type: `INSTALLATION_${e.type}`,

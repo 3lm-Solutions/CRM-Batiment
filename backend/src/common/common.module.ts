@@ -10,6 +10,8 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { DecimalSerializerInterceptor } from './interceptors/decimal-serializer.interceptor';
 import { IdempotencyInterceptor } from './interceptors/idempotency.interceptor';
+import { SuiviEvenementsService } from './events/suivi-evenements.service';
+import { TachesDeFondInterceptor } from './events/taches-de-fond.interceptor';
 import { ReferenceService } from './references/reference.service';
 
 /**
@@ -19,6 +21,7 @@ import { ReferenceService } from './references/reference.service';
  *   request-context middleware (configureApp) → ThrottlerGuard → JwtAuthGuard → RolesGuard
  *   → IdempotencyInterceptor (only with an Idempotency-Key header) → ValidationPipe → controller
  *   → DecimalSerializerInterceptor
+ *   → TachesDeFondInterceptor (waits for the notifications, audit, push started by the request)
  *   → AllExceptionsFilter (on any error)
  */
 @Global()
@@ -53,6 +56,9 @@ import { ReferenceService } from './references/reference.service';
     // 16/11: outermost, so it keeps the answer exactly as sent (Decimals already converted)
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_INTERCEPTOR, useClass: DecimalSerializerInterceptor },
+    // 07/12: innermost; the side jobs of the request (events) finish before the answer leaves
+    { provide: APP_INTERCEPTOR, useClass: TachesDeFondInterceptor },
+    SuiviEvenementsService,
   ],
   exports: [ReferenceService, SessionValidator],
 })

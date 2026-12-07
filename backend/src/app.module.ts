@@ -53,6 +53,7 @@ import { PrismaModule } from './prisma/prisma.module';
 
     // Side effects (notifications, audit, WhatsApp…) listen to domain events emitted
     // AFTER a transaction commits — see Step 7. No module needs to import them.
+    // 07/12: the answer waits for them (common/events, Vercel stops after the answer).
     EventEmitterModule.forRoot(),
     // Scheduled jobs (insurance expiry check). Disabled in tests.
     ...(process.env.NODE_ENV === 'test' ? [] : [ScheduleModule.forRoot()]),
