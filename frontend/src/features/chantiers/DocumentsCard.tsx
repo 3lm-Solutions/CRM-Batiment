@@ -67,7 +67,7 @@ function AddDocumentModal({ open, onClose, chantierId }: { open: boolean; onClos
             label="Fichier"
             type="file"
             accept={ACCEPTED_FILES}
-            hint="JPG, PNG, WebP ou PDF — 10 Mo maximum"
+            hint="JPG, PNG, WebP ou PDF (4 Mo maximum) — les photos sont réduites avant l’envoi"
             error={fileError ?? undefined}
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null;

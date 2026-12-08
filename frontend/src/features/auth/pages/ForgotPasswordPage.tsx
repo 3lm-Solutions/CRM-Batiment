@@ -43,14 +43,17 @@ export function ForgotPasswordPage() {
       subtitle={email ? `Si un compte existe pour ${email}, un code vient d’être envoyé.` : 'Recevez un code de réinitialisation par email.'}
     >
       {!email ? (
-        <form onSubmit={sendCode} className="space-y-4" noValidate>
+        <form key="etape-email" onSubmit={sendCode} className="space-y-4" noValidate>
           <Input label="Email" type="email" autoComplete="email" required error={emailForm.formState.errors.email?.message} {...emailForm.register('email')} />
           {forgot.isError && <p role="alert" className="text-sm text-red-600">{errorMessage(forgot.error)}</p>}
           <Button type="submit" className="w-full" loading={forgot.isPending}>Recevoir un code</Button>
         </form>
       ) : (
-        <form onSubmit={submitReset} className="space-y-4" noValidate>
-          <Input label="Code reçu" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required error={resetForm.formState.errors.code?.message} {...resetForm.register('code')} />
+        <form key="etape-code" onSubmit={submitReset} className="space-y-4" noValidate>
+          {/* Own key: React builds new, empty fields (the email no longer stays in « Code reçu »).
+              Hidden username: tells the browser which account the password is for, so it does not autofill the code. */}
+          <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+          <Input label="Code reçu" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required error={resetForm.formState.errors.code?.message} {...resetForm.register('code')} />
           <Input label="Nouveau mot de passe" type="password" autoComplete="new-password" hint={PASSWORD_POLICY.description} required error={resetForm.formState.errors.newPassword?.message} {...resetForm.register('newPassword')} />
           <Input label="Confirmation" type="password" autoComplete="new-password" required error={resetForm.formState.errors.confirm?.message} {...resetForm.register('confirm')} />
           {reset.isError && <p role="alert" className="text-sm text-red-600">{errorMessage(reset.error)}</p>}

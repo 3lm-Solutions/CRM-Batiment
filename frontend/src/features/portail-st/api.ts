@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import type { ChantierStatut, TacheStatut } from '../chantiers/api';
 import type { Rapport } from '../rapports/api';
 import type { AssuranceStatut, ContratStatut, TypeAssurance } from '../sous-traitants/api';
+import { preparerEnvoi } from '@/lib/images';
 
 const BASE = '/portail/sous-traitant';
 
@@ -118,7 +119,7 @@ export function useEnvoyerRapport() {
       if (input.tacheId) body.append('tacheId', String(input.tacheId));
       if (input.avancement !== undefined) body.append('avancement', String(input.avancement));
       body.append('contenu', input.contenu);
-      input.photos.forEach((p) => body.append('photos', p));
+      (await preparerEnvoi(input.photos)).forEach((p) => body.append('photos', p));
       return (await api.post<Rapport>(`${BASE}/rapports`, body, { timeout: 180_000 })).data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portail-st'] }),

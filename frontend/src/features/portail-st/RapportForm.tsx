@@ -96,7 +96,7 @@ export function RapportForm({ chantierId, taches, tacheInitiale }: { chantierId:
             Ajouter des photos
             <input type="file" accept={ACCEPTED_FILES} capture="environment" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
           </label>
-          <span className="ml-3 text-xs text-slate-500">{photos.length}/{MAX_PHOTOS} · JPG, PNG, WebP ou PDF, 10 Mo max.</span>
+          <span className="ml-3 text-xs text-slate-500">{photos.length}/{MAX_PHOTOS} · JPG, PNG, WebP ou PDF 4 Mo max.</span>
           {photos.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-2">
               {photos.map((p, i) => (

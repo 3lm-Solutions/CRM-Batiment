@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { PaginatedResponse } from '@/shared';
 import { api } from '@/lib/api';
 import type { ChantierStatut } from '../chantiers/api';
+import { preparerEnvoi } from '@/lib/images';
 
 export type SavStatut = 'OUVERT' | 'EN_COURS' | 'EN_ATTENTE_CLIENT' | 'RESOLU' | 'CLOTURE';
 export type SavPriorite = 'BASSE' | 'NORMALE' | 'HAUTE' | 'URGENTE';
@@ -90,7 +91,7 @@ export function useAddSavPhotos(id: number) {
   return useMutation({
     mutationFn: async (files: File[]) => {
       const form = new FormData();
-      files.forEach((f) => form.append('photos', f));
+      (await preparerEnvoi(files)).forEach((f) => form.append('photos', f));
       return (await api.post<SavPhoto[]>(`/sav/${id}/photos`, form, { timeout: 120_000 })).data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sav', id] }),

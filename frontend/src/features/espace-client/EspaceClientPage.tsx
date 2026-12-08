@@ -244,7 +244,8 @@ function PhotosPicker({ photos, onChange }: { photos: File[]; onChange: (photos:
     setError(null);
     const files = [...(list ?? [])];
     if (files.some((f) => !PHOTO_TYPES.includes(f.type))) return setError('Photos JPEG, PNG ou WebP uniquement.');
-    if (files.some((f) => f.size > 10 * 1024 * 1024)) return setError('10 Mo maximum par photo.');
+    // Photos are shrunk before sending (preparerEnvoi): only absurd sizes are refused here
+    if (files.some((f) => f.size > 25 * 1024 * 1024)) return setError('25 Mo maximum par photo.');
     if (photos.length + files.length > MAX_PHOTOS_CLIENT) return setError(`${MAX_PHOTOS_CLIENT} photos au maximum.`);
     onChange([...photos, ...files]);
   };

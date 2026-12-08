@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import type { ApiErrorResponse } from '@/shared';
 import { authStorage } from './auth-storage';
+import { EnvoiTropLourdError } from './images';
 
 /**
  * The ONLY http client. Pages never call axios directly: they use the hooks in
@@ -63,6 +64,8 @@ const STATUS_MESSAGES: Record<number, string> = {
 };
 
 export function toProblem(error: unknown): ApiProblem {
+  // Checked in the browser before sending (Vercel 4.5 MB limit): the message is already clear
+  if (error instanceof EnvoiTropLourdError) return { status: 0, message: error.message };
   if (axios.isAxiosError<ApiErrorResponse>(error)) {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       return { status: 0, message: 'Le serveur met trop de temps à répondre. Réessayez.' };

@@ -5,6 +5,7 @@ import type { DevisStatut } from '../devis/api';
 import type { FactureStatut, FactureType } from '../factures/api';
 import type { PublicDevis } from '../public/api';
 import type { SavCategorie, SavStatut } from '../sav/api';
+import { preparerEnvoi } from '@/lib/images';
 
 // ── office side ───────────────────────────────────────────────────────────
 
@@ -186,7 +187,7 @@ export function useEspaceRetour(token: string) {
   });
 }
 
-/** Same limits as the API (5 photos, 10 Mo each) */
+/** Same limit as the API (5 photos); photos are shrunk before sending */
 export const MAX_PHOTOS_CLIENT = 5;
 
 export const useEspaceClient = (s: EspaceSource) =>
@@ -208,7 +209,7 @@ export function useEspaceSav(token: string) {
       body.append('description', input.description);
       if (input.chantierId) body.append('chantierId', String(input.chantierId));
       if (input.categorie) body.append('categorie', input.categorie);
-      input.photos.forEach((p) => body.append('photos', p));
+      (await preparerEnvoi(input.photos)).forEach((p) => body.append('photos', p));
       return (await api.post<{ reference: string; message: string }>(`${base(token)}/sav`, body, { timeout: 180_000 })).data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['espace', token] }),

@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from './api';
+import { MAX_ENVOI_BYTES, preparerEnvoi } from './images';
 
 /** A stored file (bytes live in the server's storage directory, never in git). */
 export interface Fichier {
@@ -11,13 +12,15 @@ export interface Fichier {
   createdAt: string;
 }
 
-/** Same limits as the API (StorageService). */
+/** Same formats as the API (StorageService). */
 export const ACCEPTED_FILES = 'image/jpeg,image/png,image/webp,application/pdf';
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/** Photos are shrunk before sending (preparerEnvoi), so they may be big; a PDF cannot be. */
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 export function validateFile(file: File): string | null {
   if (!ACCEPTED_FILES.split(',').includes(file.type)) return 'Formats acceptés : JPG, PNG, WebP ou PDF.';
-  if (file.size > MAX_FILE_BYTES) return 'Fichier trop volumineux (10 Mo maximum).';
+  if (file.type === 'application/pdf' && file.size > MAX_ENVOI_BYTES) return 'PDF trop volumineux (4 Mo maximum).';
+  if (file.size > MAX_FILE_BYTES) return 'Fichier trop volumineux (25 Mo maximum).';
   return null;
 }
 
@@ -26,7 +29,8 @@ export const useUploadFichier = () =>
   useMutation({
     mutationFn: async ({ file, chantierId }: { file: File; chantierId?: number }) => {
       const body = new FormData();
-      body.append('file', file);
+      const [pret] = await preparerEnvoi([file]);
+      body.append('file', pret);
       if (chantierId) body.append('chantierId', String(chantierId));
       return (await api.post<Fichier>('/fichiers', body, { timeout: 120_000 })).data;
     },
