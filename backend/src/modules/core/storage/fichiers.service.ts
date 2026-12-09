@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
-import { type AuthUser, BusinessException, BUREAU } from '../../../common';
+import { type AuthUser, BusinessException, BUREAU, SAV_EQUIPE } from '../../../common';
 import { Prisma, Role } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { DbClient } from '../../../prisma/prisma.types';
@@ -161,7 +161,11 @@ export class FichiersService {
       include: {
         rapport: { select: { chantierId: true } },
         savTicket: {
-          select: { assignedToId: true, chantier: { select: { chefChantierId: true } } },
+          select: {
+            assignedToId: true,
+            chantier: { select: { chefChantierId: true } },
+            sousTraitant: { select: { userId: true } },
+          },
         },
       },
     });
@@ -177,10 +181,14 @@ export class FichiersService {
     f: {
       chantierId: number | null;
       uploadedById: number | null;
+      garantieId?: number | null;
+      reserveId?: number | null;
+      ordreMaintenanceId?: number | null;
       rapport: { chantierId: number } | null;
       savTicket?: {
         assignedToId: number | null;
         chantier: { chefChantierId: number | null } | null;
+        sousTraitant?: { userId: number | null } | null;
       } | null;
     },
   ): Promise<boolean> {
@@ -188,8 +196,32 @@ export class FichiersService {
     if (f.uploadedById === user.id) return true;
     if (user.role === Role.FOURNISSEUR) return false;
 
+    // Warranty document / proof that a reservation was lifted (CDC SAV 4.4): the SAV team, and
+    // the chef of that job site
+    if (f.garantieId || f.reserveId) {
+      if (SAV_EQUIPE.includes(user.role)) return true;
+      if (user.role !== Role.CHEF_CHANTIER) return false;
+      const owner = f.garantieId
+        ? await this.prisma.garantie.count({ where: { id: f.garantieId, chantier: { chefChantierId: user.id } } })
+        : await this.prisma.reserve.count({ where: { id: f.reserveId!, chantier: { chefChantierId: user.id } } });
+      return owner > 0;
+    }
+
+    // Maintenance photo (CDC SAV 15.5): the SAV team, and the technician / provider of that order
+    if (f.ordreMaintenanceId) {
+      if (SAV_EQUIPE.includes(user.role)) return true;
+      const n = await this.prisma.ordreMaintenance.count({
+        where: { id: f.ordreMaintenanceId, OR: [{ technicienId: user.id }, { sousTraitant: { userId: user.id } }] },
+      });
+      return n > 0;
+    }
+
     // After-sales photo (C42): same scope as the ticket itself (a chef: assigned to it, or chef of its job site)
     if (f.savTicket) {
+      // The SAV team handles every ticket: it sees their photos
+      if (SAV_EQUIPE.includes(user.role)) return true;
+      // Subcontractor: the tickets about his products only
+      if (user.role === Role.SOUS_TRAITANT) return f.savTicket.sousTraitant?.userId === user.id;
       return (
         user.role === Role.CHEF_CHANTIER &&
         (f.savTicket.assignedToId === user.id || f.savTicket.chantier?.chefChantierId === user.id)

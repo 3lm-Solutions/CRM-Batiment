@@ -10,10 +10,12 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, Roles, SAV_ACCES, STAFF } from '../../../common';
 import { Role } from '../../../generated/prisma/client';
@@ -36,6 +38,8 @@ import {
 } from './sav.dto';
 import { SavEnquetesService } from './sav-enquetes.service';
 import { SavRetardsService } from './sav-retards.service';
+import { SavDashboardService } from './sav-dashboard.service';
+import { SavExportService } from './sav-export.service';
 import { MAX_PHOTOS_PAR_INTERVENTION, MAX_PHOTOS_PAR_TICKET, SavService } from './sav.service';
 
 @ApiTags('SAV')
@@ -47,8 +51,11 @@ export class SavController {
     private readonly sav: SavService,
     private readonly enquetes: SavEnquetesService,
     private readonly retards: SavRetardsService,
+    private readonly dashboard: SavDashboardService,
+    private readonly exports: SavExportService,
   ) {}
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Get()
   findAll(@CurrentUser() user: AuthUser, @Query() query: QuerySavDto) {
     return this.sav.findAll(user, query);
@@ -61,6 +68,29 @@ export class SavController {
   })
   chantiers(@CurrentUser() user: AuthUser, @Query() query: SavChantiersQueryDto) {
     return this.sav.chantiersEligibles(user, query.clientId);
+  }
+
+  /** Before ':id'. Volumes, delays, satisfaction and workload over the period (scoped like the list). */
+  @Get('tableau-de-bord')
+  @ApiOperation({ summary: 'Tableau de bord SAV' })
+  tableauDeBord(@CurrentUser() user: AuthUser, @Query('jours') jours?: string) {
+    const n = Number(jours);
+    return this.dashboard.dashboard(user, Number.isInteger(n) && n > 0 && n <= 730 ? n : 90);
+  }
+
+  /** Before ':id'. The tickets of the list (same filters) as a CSV file for Excel. */
+  @Get('export')
+  @ApiOperation({ summary: 'Export CSV des tickets (mêmes filtres que la liste)' })
+  async exporter(
+    @CurrentUser() user: AuthUser,
+    @Query() query: QuerySavDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const csv = await this.exports.ticketsCsv(user, query);
+    const jour = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="tickets-sav-${jour}.csv"`);
+    return csv;
   }
 
   /** Before ':id'. Overdue tickets, share solved on time, average delay (scoped like the list). */
@@ -85,9 +115,10 @@ export class SavController {
   @Get('doublons')
   @ApiOperation({ summary: 'Tickets encore ouverts pour ce client / chantier (détection des doublons)' })
   doublons(@CurrentUser() user: AuthUser, @Query() query: SavDoublonsQueryDto) {
-    return this.sav.doublons(user, query.clientId, query.chantierId);
+    return this.sav.doublons(user, query.clientId, query.chantierId, query.logementId);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Get(':id')
   findOne(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.sav.findOne(user, id);
@@ -108,6 +139,7 @@ export class SavController {
   }
 
   // ── interventions (CDC SAV 4.5 / 11) ──
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post(':id/interventions')
   @ApiOperation({ summary: 'Planifier une intervention (technicien, créneau) — le client reçoit la date' })
   planifierIntervention(
@@ -118,6 +150,7 @@ export class SavController {
     return this.sav.planifierIntervention(user, id, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post('interventions/:iid/replanifier')
   @HttpCode(HttpStatus.OK)
   replanifierIntervention(
@@ -128,12 +161,14 @@ export class SavController {
     return this.sav.replanifierIntervention(user, iid, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post('interventions/:iid/demarrer')
   @HttpCode(HttpStatus.OK)
   demarrerIntervention(@CurrentUser() user: AuthUser, @Param('iid', ParseIntPipe) iid: number) {
     return this.sav.demarrerIntervention(user, iid);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post('interventions/:iid/terminer')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Terminer une intervention avec son compte rendu' })
@@ -145,6 +180,7 @@ export class SavController {
     return this.sav.terminerIntervention(user, iid, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post('interventions/:iid/signer')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Signature du client sur le compte rendu (ou avec réserves)' })
@@ -156,6 +192,7 @@ export class SavController {
     return this.sav.signerIntervention(user, iid, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post('interventions/:iid/photos')
   @UseInterceptors(FilesInterceptor('photos', MAX_PHOTOS_PAR_INTERVENTION))
   @ApiConsumes('multipart/form-data')
@@ -179,6 +216,7 @@ export class SavController {
     return this.sav.photosIntervention(user, iid, photos, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post('interventions/:iid/annuler')
   @HttpCode(HttpStatus.OK)
   annulerIntervention(
@@ -189,6 +227,7 @@ export class SavController {
     return this.sav.annulerIntervention(user, iid, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post(':id/notes')
   addNote(
     @CurrentUser() user: AuthUser,
@@ -198,6 +237,7 @@ export class SavController {
     return this.sav.addNote(user, id, dto);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post(':id/photos')
   @UseInterceptors(FilesInterceptor('photos', MAX_PHOTOS_PAR_TICKET))
   @ApiConsumes('multipart/form-data')
@@ -216,6 +256,7 @@ export class SavController {
     return this.sav.ajouterPhotos(user, id, photos);
   }
 
+  @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Delete(':id/photos/:fichierId')
   @HttpCode(HttpStatus.NO_CONTENT)
   supprimerPhoto(
@@ -285,6 +326,15 @@ export class SavController {
   @HttpCode(HttpStatus.OK)
   rouvrir(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.sav.transition(user, id, 'EN_COURS');
+  }
+
+  /** Ticket handled by a subcontractor: the company takes it back (assigned to nobody, then to an agent). */
+  @Roles(...STAFF, Role.RESPONSABLE_SAV)
+  @Post(':id/reprendre')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reprendre en interne un ticket confié au sous-traitant' })
+  reprendre(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+    return this.sav.reprendre(user, id);
   }
 
   @Roles(...STAFF, Role.RESPONSABLE_SAV)

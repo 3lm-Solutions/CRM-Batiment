@@ -31,6 +31,9 @@ export interface SavListItem {
   origine: string;
   client: { id: number; nom: string };
   assignedTo: Person | null;
+  /** Subcontractor that made the product: the ticket is his */
+  sousTraitant?: { id: number; nom: string; userId: number | null } | null;
+  clientProduit?: { id: number; prestation: { id: number; nom: string } } | null;
 }
 
 export interface SavTicket extends Omit<SavListItem, 'client'> {
@@ -48,6 +51,39 @@ export interface SavTicket extends Omit<SavListItem, 'client'> {
   photos?: SavPhoto[];
   interventions?: SavIntervention[];
   enquete?: SavEnquete | null;
+  missions?: SavMission[];
+  logement?: { id: number; batiment: string; etage: string | null; numero: string } | null;
+  equipement?: { id: number; categorie: string; marque: string | null; modele: string | null } | null;
+  ordreMaintenance?: { id: number; reference: string } | null;
+  competenceRequise?: string | null;
+  logementId?: number | null;
+}
+
+export type MissionStatut =
+  | 'A_TRANSMETTRE' | 'TRANSMISE' | 'ACCEPTEE' | 'REFUSEE' | 'RDV_PROPOSE' | 'PLANIFIEE'
+  | 'EN_COURS' | 'CR_SOUMIS' | 'REPRISE_DEMANDEE' | 'VALIDEE' | 'ANNULEE';
+
+export interface SavMission {
+  id: number;
+  ticketId: number;
+  statut: MissionStatut;
+  instructions: string | null;
+  transmiseAt: string | null;
+  reponseAvant: string | null;
+  accepteeAt: string | null;
+  refusMotif: string | null;
+  technicienNom: string | null;
+  technicienTelephone: string | null;
+  creneauDebut: string | null;
+  creneauFin: string | null;
+  compteRendu: string | null;
+  crSoumisAt: string | null;
+  repriseMotif: string | null;
+  nbReprises: number;
+  valideeAt: string | null;
+  sousTraitant: { id: number; nom: string; userId: number | null; telephone: string | null };
+  validePar: Person | null;
+  historique: { id: number; statut: MissionStatut; commentaire: string | null; createdAt: string; user: (Person & { role: string }) | null }[];
 }
 
 export interface SavPhoto {
@@ -72,6 +108,7 @@ export interface SavQuery {
   clientId?: number;
   /** Open tickets past their due date */
   enRetard?: boolean;
+  sousTraitantId?: number;
 }
 
 export const useSavTickets = (q: SavQuery) =>
@@ -81,7 +118,7 @@ export const useSavTickets = (q: SavQuery) =>
     queryFn: async () =>
       (
         await api.get<PaginatedResponse<SavListItem>>('/sav', {
-          params: { ...q, statuts: q.statuts?.join(',') || undefined, priorite: q.priorite || undefined, categorie: q.categorie || undefined, enRetard: q.enRetard || undefined },
+          params: { ...q, page: undefined, statuts: q.statuts?.join(',') || undefined, priorite: q.priorite || undefined, categorie: q.categorie || undefined, enRetard: q.enRetard || undefined },
         })
       ).data,
   });
@@ -143,12 +180,16 @@ export interface SavInput {
   devisId?: number;
   factureId?: number;
   chantierId?: number;
+  clientProduitId?: number;
   titre?: string;
   description?: string;
   priorite?: SavPriorite;
   categorie?: SavCategorie;
   assignedToId?: number | null;
   dateEcheance?: string | null;
+  competenceRequise?: string | null;
+  logementId?: number | null;
+  equipementId?: number;
 }
 
 export const useSaveSav = () =>
@@ -162,7 +203,7 @@ export const useAddSavNote = (id: number) =>
     (await api.post<SavTicket>(`/sav/${id}/notes`, { contenu, visibleClient: !!visibleClient })).data,
   );
 
-export type SavAction = 'qualifier' | 'planifier' | 'prendre-en-charge' | 'attente-client' | 'resoudre' | 'rejeter' | 'rouvrir' | 'cloturer';
+export type SavAction = 'qualifier' | 'planifier' | 'prendre-en-charge' | 'attente-client' | 'resoudre' | 'rejeter' | 'rouvrir' | 'cloturer' | 'reprendre';
 export const useSavAction = (id: number) =>
   useSavWrite(async ({ action, note, visibleClient }: { action: SavAction; note?: string; visibleClient?: boolean }) =>
     (await api.post<SavTicket>(`/sav/${id}/${action}`, action === 'resoudre' ? { note: note || null, visibleClient: !!visibleClient } : action === 'rejeter' ? { motif: note ?? '' } : {})).data,
@@ -171,11 +212,11 @@ export const useSavAction = (id: number) =>
 export interface SavDoublon { id: number; reference: string; titre: string; statut: SavStatut; createdAt: string; chantier: { reference: string } | null }
 
 /** Open tickets of the same client / job site, shown before creating a new one. */
-export const useSavDoublons = (clientId: number | null, chantierId: number | null, enabled: boolean) =>
+export const useSavDoublons = (clientId: number | null, chantierId: number | null, enabled: boolean, logementId: number | null = null) =>
   useQuery({
-    queryKey: ['sav', 'doublons', clientId, chantierId],
+    queryKey: ['sav', 'doublons', clientId, chantierId, logementId],
     enabled: enabled && (!!clientId || !!chantierId),
-    queryFn: async () => (await api.get<SavDoublon[]>('/sav/doublons', { params: { clientId: clientId ?? undefined, chantierId: chantierId ?? undefined } })).data,
+    queryFn: async () => (await api.get<SavDoublon[]>('/sav/doublons', { params: { clientId: clientId ?? undefined, chantierId: chantierId ?? undefined, logementId: logementId ?? undefined } })).data,
   });
 
 // -- interventions (CDC SAV 4.5 / 11): visits of a technician, several per ticket --
@@ -311,3 +352,60 @@ export const useSavRetards = (jours: number) =>
     queryKey: ['sav', 'retards', 'stats', jours],
     queryFn: async () => (await api.get<SavRetardsStats>('/sav/retards/stats', { params: { jours } })).data,
   });
+
+export interface SavDashboard {
+  jours: number;
+  kpis: {
+    ouverts: number;
+    aQualifier: number;
+    enRetard: number;
+    crees: number;
+    resolus: number;
+    delaiMoyenResolutionJours: number | null;
+    tauxDansLesDelais: number | null;
+    interventionsRealisees: number;
+    satisfactionMoyenne: number | null;
+    reponsesEnquete: number;
+  };
+  parStatut: { statut: SavStatut; nombre: number }[];
+  parPriorite: { priorite: SavPriorite; nombre: number }[];
+  parCategorie: { categorie: SavCategorie; nombre: number }[];
+  charge: { id: number | null; nom: string; ouverts: number; enRetard: number }[];
+  parSousTraitant: { id: number; nom: string; ouverts: number; enRetard: number; resolus: number }[];
+  serie: { semaine: string; crees: number; resolus: number }[];
+}
+
+export const useSavDashboard = (jours: number) =>
+  useQuery({
+    queryKey: ['sav', 'tableau-de-bord', jours],
+    placeholderData: keepPreviousData,
+    queryFn: async () => (await api.get<SavDashboard>('/sav/tableau-de-bord', { params: { jours } })).data,
+  });
+
+/** Downloads the tickets of the list (same filters) as a CSV file for Excel. */
+export async function exporterSavCsv(q: Omit<SavQuery, 'page'> & { page?: number }) {
+  const res = await api
+    .get<Blob>('/sav/export', {
+      responseType: 'blob',
+      timeout: 120_000,
+      params: { ...q, page: undefined, statuts: q.statuts?.join(',') || undefined, priorite: q.priorite || undefined, categorie: q.categorie || undefined, enRetard: q.enRetard || undefined },
+    })
+    .catch(async (e: { response?: { data?: unknown } }) => {
+      // With responseType 'blob' the JSON error is a Blob too: read it so the server's message shows
+      const data = e.response?.data;
+      if (data instanceof Blob) {
+        try {
+          e.response!.data = JSON.parse(await data.text());
+        } catch {
+          /* not JSON: keep the generic message */
+        }
+      }
+      throw e;
+    });
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `tickets-sav-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

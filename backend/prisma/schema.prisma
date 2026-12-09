@@ -25,41 +25,45 @@ datasource db {
 // ═════════════════════════════════════════════════════════════════════════════
 
 model Company {
-  id        Int      @id @default(autoincrement())
-  nom       String
-  siret     String?  @unique
-  adresse   String?
-  telephone String?
-  email     String?
-  logo      String?
+  id                        Int      @id @default(autoincrement())
+  nom                       String
+  siret                     String?  @unique
+  adresse                   String?
+  telephone                 String?
+  email                     String?
+  logo                      String?
   /// Bank details printed on invoices + payment QR code (SEPA EPC) — 21/10
-  iban      String?
-  bic       String?
-  tvaDefaut Decimal  @default(20) @db.Decimal(5, 2)
+  iban                      String?
+  bic                       String?
+  tvaDefaut                 Decimal  @default(20) @db.Decimal(5, 2)
   /// Default deposit (acompte) rate applied when a quote is signed (P0.3)
-  acomptePercentDefault Decimal @default(35) @db.Decimal(5, 2)
+  acomptePercentDefault     Decimal  @default(35) @db.Decimal(5, 2)
   // ── Pricing settings (v2: real columns; the old code stored them as AuditLog rows) ──
-  margeCiblePourcent       Decimal @default(30) @db.Decimal(5, 2)
+  margeCiblePourcent        Decimal  @default(30) @db.Decimal(5, 2)
   /// Quotes below this margin get a warning (spec: alerte marge < 15 %)
-  seuilAlerteMargePourcent Decimal @default(15) @db.Decimal(5, 2)
-  fraisFixeDeplacement     Decimal @default(0) @db.Decimal(12, 2)
+  seuilAlerteMargePourcent  Decimal  @default(15) @db.Decimal(5, 2)
+  fraisFixeDeplacement      Decimal  @default(0) @db.Decimal(12, 2)
   /// Suggested prices are rounded to this step (0.01 = to the cent, 0.5, 1, 5…)
-  pasArrondiPrix           Decimal @default(0.01) @db.Decimal(8, 2)
-  devise    String   @default("EUR")
+  pasArrondiPrix            Decimal  @default(0.01) @db.Decimal(8, 2)
+  devise                    String   @default("EUR")
   // ── Automatic reminders (C3 of 21/10) ──
-  relancesActives      Boolean @default(true)
+  relancesActives           Boolean  @default(true)
   /// Days after sending a quote with no answer (one reminder per value)
-  relanceDevisJours    Int[]   @default([7, 14])
+  relanceDevisJours         Int[]    @default([7, 14])
   /// Days after the due date of an unpaid invoice
-  relanceFactureJours  Int[]   @default([1, 15, 30])
+  relanceFactureJours       Int[]    @default([1, 15, 30])
   // ── After-sales (Étape 2 of 26/10) ──
   /// Months after the end of the works during which a SAV ticket can be opened (0 = no limit)
-  savDureeMois         Int     @default(12)
+  savDureeMois              Int      @default(12)
+  /// CDC 18: hours a subcontractor has to accept a mission before the responsable SAV is alerted
+  savDelaiAcceptationHeures Int      @default(48)
+  /// CDC 18: a ticket on a subcontractor's product is sent to him only after the responsable confirms
+  savTransmissionManuelle   Boolean  @default(true)
   // ── Market prices (29/10) ──
   /// Months of signed quotes / supplier orders used to compute the market prices (6, 12 or 24)
-  prixMarcheMois       Int     @default(12)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  prixMarcheMois            Int      @default(12)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
 
   utilisateurs               User[]
   auditLogs                  AuditLog[]
@@ -86,6 +90,16 @@ model Company {
   disponibilitesSousTraitant DisponibiliteSousTraitant[]
   notationsSousTraitant      NotationSousTraitant[]
   savTickets                 SavTicket[]
+  garanties                  Garantie[]
+  reserves                   Reserve[]
+  logements                  Logement[]
+  missionsSousTraitance      MissionSousTraitance[]
+  indisponibilites           Indisponibilite[]
+  equipements                Equipement[]
+  plansMaintenance           PlanMaintenance[]
+  ordresMaintenance          OrdreMaintenance[]
+  envoisNotification         EnvoiNotification[]
+  modelesMessage             ModeleMessage[]
   demoRequests               DemoRequest[]
   chatSessions               ChatSession[]
   ragDocuments               RagDocument[]
@@ -123,6 +137,11 @@ model User {
   /// Wrong reset-code attempts; the code is burned after 5
   resetCodeAttempts  Int       @default(0)
   lastLoginAt        DateTime?
+  /// CDC SAV 4.6: technician profile used by the assignment suggestion
+  competences        String[]  @default([])
+  /// Departements covered (2 first digits of the postcode), e.g. ["75","92"]
+  zones              String[]  @default([])
+  habilitations      String[]  @default([])
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -142,6 +161,10 @@ model User {
   receptions           Reception[]
   savTicketsCrees      SavTicket[]            @relation("SavTicketCreateur")
   savTicketsAssignes   SavTicket[]            @relation("SavTicketAssigne")
+  savGarantieDecisions SavTicket[]            @relation("SavGarantieDecision")
+  reservesResponsable  Reserve[]              @relation("ReserveResponsable")
+  reservesLevees       Reserve[]              @relation("ReserveLeveePar")
+  reservesCreees       Reserve[]              @relation("ReserveCreateur")
   savTicketNotes       SavTicketNote[]
   savInterventions     SavIntervention[]      @relation("SavInterventionTechnicien")
   savTicketHistorique  SavTicketHistorique[]
@@ -162,8 +185,14 @@ model User {
   retoursRepondus      RetourClient[]         @relation("RetourClientRepondu")
   retoursTraites       RetourClient[]         @relation("RetourClientTraite")
   checklistCoches      TacheChecklistItem[]
+  indisponibilites     Indisponibilite[]
+  missionsValidees     MissionSousTraitance[] @relation("MissionValidePar")
+  missionHistorique    MissionHistorique[]
+  ordresMaintenance    OrdreMaintenance[]     @relation("OrdreTechnicien")
+  plansMaintenance     PlanMaintenance[]      @relation("PlanTechnicien")
 
   prixReferencesImportes PrixReference[]
+
   @@index([companyId])
   @@index([role])
   @@map("users")
@@ -246,35 +275,38 @@ model TypeProjet {
 }
 
 model Client {
-  id              Int        @id @default(autoincrement())
-  companyId       Int
+  id                   Int          @id @default(autoincrement())
+  companyId            Int
   /// Étape 1 (26/10): private person or company. For a PROFESSIONNEL, `nom` holds the company
   /// name (raison sociale) and `prenom` is empty: every list and document shows it as is.
-  typeClient      TypeClient @default(PARTICULIER)
+  typeClient           TypeClient   @default(PARTICULIER)
   /// 27/10: PROSPECT → QUALIFIE (request qualified / quote sent) → CLIENT (first signed quote).
   /// Moves up automatically; only « Clients » lists the CLIENT ones.
-  statut          StatutClient @default(PROSPECT)
+  statut               StatutClient @default(PROSPECT)
   /// When the first quote was signed (the prospect became a client)
-  devenuClientLe  DateTime?
-  nom             String
-  prenom          String?
+  devenuClientLe       DateTime?
+  nom                  String
+  prenom               String?
   /// PROFESSIONNEL only (optional, checked when entered)
-  siret           String?
-  tvaIntracom     String?
+  siret                String?
+  tvaIntracom          String?
   /// Contact person at the company client, and his position
-  contactNom      String?
-  contactFonction String?
-  telephone       String?
-  email           String?
-  adresseClient   String?
-  adresseChantier String?
-  source          LeadSource @default(AUTRE)
-  besoin          String?
-  notes           String?
+  contactNom           String?
+  contactFonction      String?
+  telephone            String?
+  email                String?
+  adresseClient        String?
+  adresseChantier      String?
+  /// CDC SAV 4.9: preferred channel (EMAIL | WHATSAPP) and explicit WhatsApp consent
+  canalPrefere         String       @default("EMAIL")
+  consentementWhatsapp Boolean      @default(false)
+  source               LeadSource   @default(AUTRE)
+  besoin               String?
+  notes                String?
   /// v2: archiving replaces the old cascade delete (which erased quotes and paid invoices)
-  archivedAt      DateTime?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  archivedAt           DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
   company         Company            @relation(fields: [companyId], references: [id])
   /// v2: single source of truth for project types (the old extra `typeProjetId` duplicated it)
@@ -283,9 +315,12 @@ model Client {
   devis           Devis[]
   chantiers       Chantier[]
   savTickets      SavTicket[]
+  produits        ClientProduit[]
   espaceLiens     ClientEspaceLien[]
   chatSessions    ChatSession[]
   retours         RetourClient[]
+  logements       Logement[]
+  equipements     Equipement[]
 
   @@index([companyId, archivedAt])
   @@index([companyId, typeClient])
@@ -374,14 +409,16 @@ model Prestation {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  company       Company                 @relation(fields: [companyId], references: [id])
-  categorie     CategoriePrestation     @relation(fields: [categorieId], references: [id])
-  sousCategorie SousCategorie?          @relation(fields: [sousCategorieId], references: [id], onDelete: SetNull)
-  options       OptionPrestation[]
-  compositions  PrestationComposition[]
-  lignesDevis   LigneDevis[]
+  company         Company                 @relation(fields: [companyId], references: [id])
+  categorie       CategoriePrestation     @relation(fields: [categorieId], references: [id])
+  sousCategorie   SousCategorie?          @relation(fields: [sousCategorieId], references: [id], onDelete: SetNull)
+  options         OptionPrestation[]
+  compositions    PrestationComposition[]
+  lignesDevis     LigneDevis[]
+  produitsClients ClientProduit[]
 
-  prixReferences        PrixReference[]
+  prixReferences PrixReference[]
+
   @@index([companyId, actif])
   @@index([categorieId])
   @@index([sousCategorieId])
@@ -472,8 +509,8 @@ model Materiau {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  company           Company                  @relation(fields: [companyId], references: [id])
-  fournisseur       Fournisseur?             @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+  company           Company                    @relation(fields: [companyId], references: [id])
+  fournisseur       Fournisseur?               @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
   compositions      PrestationComposition[]
   choixCompositions ChoixOptionComposition[]
   lignesDevis       LigneDevis[]
@@ -481,6 +518,7 @@ model Materiau {
   mouvementsStock   MouvementStock[]
 
   prixReferences PrixReference[]
+
   @@index([companyId, actif])
   @@index([fournisseurId])
   @@map("materiaux")
@@ -553,10 +591,10 @@ model DemandeDevis {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  company  Company @relation(fields: [companyId], references: [id])
-  client   Client  @relation(fields: [clientId], references: [id])
-  createur User?   @relation("DemandeCreateur", fields: [createurId], references: [id], onDelete: SetNull)
-  devis    Devis[]
+  company     Company      @relation(fields: [companyId], references: [id])
+  client      Client       @relation(fields: [clientId], references: [id])
+  createur    User?        @relation("DemandeCreateur", fields: [createurId], references: [id], onDelete: SetNull)
+  devis       Devis[]
   /// Chatbot conversation this request came from (Step 14)
   chatSession ChatSession?
 
@@ -596,11 +634,11 @@ model Devis {
   createdAt                 DateTime        @default(now())
   updatedAt                 DateTime        @updatedAt
 
-  company              Company                       @relation(fields: [companyId], references: [id])
-  client               Client                        @relation(fields: [clientId], references: [id])
-  demandeDevis         DemandeDevis?                 @relation(fields: [demandeDevisId], references: [id], onDelete: SetNull)
-  chantier             Chantier?                     @relation(fields: [chantierId], references: [id], onDelete: SetNull)
-  createur             User?                         @relation("DevisCreateur", fields: [createurId], references: [id], onDelete: SetNull)
+  company              Company               @relation(fields: [companyId], references: [id])
+  client               Client                @relation(fields: [clientId], references: [id])
+  demandeDevis         DemandeDevis?         @relation(fields: [demandeDevisId], references: [id], onDelete: SetNull)
+  chantier             Chantier?             @relation(fields: [chantierId], references: [id], onDelete: SetNull)
+  createur             User?                 @relation("DevisCreateur", fields: [createurId], references: [id], onDelete: SetNull)
   lignes               LigneDevis[]
   versions             VersionDevis[]
   liensClient          DevisLienClient[]
@@ -779,19 +817,19 @@ model Facture {
 }
 
 model FactureLigne {
-  id             Int       @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
   factureId      Int
   description    String
-  quantite       Decimal   @default(1) @db.Decimal(12, 3)
-  unite          String    @default("UNITE")
-  prixUnitaireHT Decimal   @db.Decimal(12, 2)
-  tauxTVA        Decimal   @default(20) @db.Decimal(5, 2)
-  montantHT      Decimal   @db.Decimal(12, 2)
-  montantTVA     Decimal   @db.Decimal(12, 2)
-  montantTTC     Decimal   @db.Decimal(12, 2)
-  ordre          Int       @default(0)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  quantite       Decimal  @default(1) @db.Decimal(12, 3)
+  unite          String   @default("UNITE")
+  prixUnitaireHT Decimal  @db.Decimal(12, 2)
+  tauxTVA        Decimal  @default(20) @db.Decimal(5, 2)
+  montantHT      Decimal  @db.Decimal(12, 2)
+  montantTVA     Decimal  @db.Decimal(12, 2)
+  montantTTC     Decimal  @db.Decimal(12, 2)
+  ordre          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   facture Facture @relation(fields: [factureId], references: [id], onDelete: Cascade)
 
@@ -800,24 +838,24 @@ model FactureLigne {
 }
 
 model CommandeFournisseur {
-  id                  Int                       @id @default(autoincrement())
-  companyId           Int
+  id                     Int                       @id @default(autoincrement())
+  companyId              Int
   /// Null for a manual order (restocking, or extra material for a job site — 20/10)
-  devisId             Int?
-  fournisseurId       Int
+  devisId                Int?
+  fournisseurId          Int
   /// Manual order for a job site (orders generated from a quote use devis.chantierId)
-  chantierId          Int?
-  reference           String                    @unique
-  date                DateTime                  @default(now())
-  statutLivraison     CommandeFournisseurStatut @default(CREEE)
-  dateEnvoi           DateTime?
-  dateLivraisonPrevue DateTime?
-  notes               String?
+  chantierId             Int?
+  reference              String                    @unique
+  date                   DateTime                  @default(now())
+  statutLivraison        CommandeFournisseurStatut @default(CREEE)
+  dateEnvoi              DateTime?
+  dateLivraisonPrevue    DateTime?
+  notes                  String?
   /// Step 11 — supplier portal: order acknowledged, and the supplier's own remark
-  dateAccuseReception DateTime?
+  dateAccuseReception    DateTime?
   commentaireFournisseur String?
-  createdAt           DateTime                  @default(now())
-  updatedAt           DateTime                  @updatedAt
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
 
   company     Company                    @relation(fields: [companyId], references: [id])
   devis       Devis?                     @relation(fields: [devisId], references: [id])
@@ -943,6 +981,7 @@ model Chantier {
   contratsSousTraitant  ContratSousTraitant[]
   notationsSousTraitant NotationSousTraitant[]
   savTickets            SavTicket[]
+  produitsClients       ClientProduit[]
   mouvementsStock       MouvementStock[]
   fichiers              Fichier[]
   rapports              RapportChantier[]
@@ -950,6 +989,10 @@ model Chantier {
   pointages             Pointage[]
   photosAvancement      PhotoAvancement[]
   retoursClient         RetourClient[]
+  garanties             Garantie[]
+  reserves              Reserve[]
+  logements             Logement[]
+  equipements           Equipement[]
 
   @@index([companyId, statut])
   @@index([clientId])
@@ -986,12 +1029,12 @@ model Tache {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
-  chantier     Chantier           @relation(fields: [chantierId], references: [id], onDelete: Cascade)
-  affectations AffectationTache[]
-  rapports     RapportChantier[]
-  checklist    TacheChecklistItem[]
-  pointages    Pointage[]
-  photos       PhotoAvancement[]
+  chantier      Chantier             @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  affectations  AffectationTache[]
+  rapports      RapportChantier[]
+  checklist     TacheChecklistItem[]
+  pointages     Pointage[]
+  photos        PhotoAvancement[]
   retoursClient RetourClient[]
 
   @@index([chantierId, statut])
@@ -1009,8 +1052,8 @@ model TacheChecklistItem {
   faitParId Int?
   createdAt DateTime  @default(now())
 
-  tache   Tache @relation(fields: [tacheId], references: [id], onDelete: Cascade)
-  faitPar User? @relation(fields: [faitParId], references: [id], onDelete: SetNull)
+  tache   Tache             @relation(fields: [tacheId], references: [id], onDelete: Cascade)
+  faitPar User?             @relation(fields: [faitParId], references: [id], onDelete: SetNull)
   photos  PhotoAvancement[]
 
   @@index([tacheId])
@@ -1059,30 +1102,30 @@ model PhotoAvancement {
 /// one of its tasks or one of its validated photos. The chef / office answers (the answer is
 /// shown in the client space and emailed) and marks it handled.
 model RetourClient {
-  id          Int               @id @default(autoincrement())
-  companyId   Int
-  clientId    Int
-  chantierId  Int
-  tacheId     Int?
-  photoId     Int?
-  type        RetourClientType
-  message     String
-  statut      RetourClientStatut @default(OUVERT)
-  reponse     String?
+  id           Int                @id @default(autoincrement())
+  companyId    Int
+  clientId     Int
+  chantierId   Int
+  tacheId      Int?
+  photoId      Int?
+  type         RetourClientType
+  message      String
+  statut       RetourClientStatut @default(OUVERT)
+  reponse      String?
   reponduParId Int?
-  reponduLe   DateTime?
-  traiteParId Int?
-  traiteLe    DateTime?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  reponduLe    DateTime?
+  traiteParId  Int?
+  traiteLe     DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
-  company   Company          @relation(fields: [companyId], references: [id])
-  client    Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  chantier  Chantier         @relation(fields: [chantierId], references: [id], onDelete: Cascade)
-  tache     Tache?           @relation(fields: [tacheId], references: [id], onDelete: SetNull)
-  photo     PhotoAvancement? @relation(fields: [photoId], references: [id], onDelete: SetNull)
-  reponduPar User?           @relation("RetourClientRepondu", fields: [reponduParId], references: [id], onDelete: SetNull)
-  traitePar  User?           @relation("RetourClientTraite", fields: [traiteParId], references: [id], onDelete: SetNull)
+  company    Company          @relation(fields: [companyId], references: [id])
+  client     Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  chantier   Chantier         @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  tache      Tache?           @relation(fields: [tacheId], references: [id], onDelete: SetNull)
+  photo      PhotoAvancement? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  reponduPar User?            @relation("RetourClientRepondu", fields: [reponduParId], references: [id], onDelete: SetNull)
+  traitePar  User?            @relation("RetourClientTraite", fields: [traiteParId], references: [id], onDelete: SetNull)
 
   @@index([chantierId, createdAt])
   @@index([companyId, statut, type])
@@ -1093,22 +1136,22 @@ model RetourClient {
 /// Hours entered by a sous-traitant in his portal, validated by the chef or the office (21/10).
 /// Follow-up only: payments stay entered separately.
 model Pointage {
-  id             Int             @id @default(autoincrement())
+  id             Int            @id @default(autoincrement())
   companyId      Int
   sousTraitantId Int
   chantierId     Int
   tacheId        Int?
   /// The day worked (time part ignored)
-  date           DateTime        @db.Date
-  heures         Decimal         @db.Decimal(4, 2)
+  date           DateTime       @db.Date
+  heures         Decimal        @db.Decimal(4, 2)
   commentaire    String?
-  statut         PointageStatut  @default(SOUMIS)
+  statut         PointageStatut @default(SOUMIS)
   motifRefus     String?
   saisiParId     Int?
   valideParId    Int?
   valideLe       DateTime?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   company      Company      @relation(fields: [companyId], references: [id])
   sousTraitant SousTraitant @relation(fields: [sousTraitantId], references: [id], onDelete: Cascade)
@@ -1129,8 +1172,8 @@ model AffectationTache {
   userId    Int?
   createdAt DateTime @default(now())
 
-  tache  Tache   @relation(fields: [tacheId], references: [id], onDelete: Cascade)
-  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tache Tache @relation(fields: [tacheId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tacheId])
   @@index([userId])
@@ -1175,14 +1218,22 @@ model SousTraitant {
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
 
-  company        Company                     @relation(fields: [companyId], references: [id])
-  utilisateur    User?                       @relation("CompteSousTraitant", fields: [userId], references: [id], onDelete: SetNull)
-  contrats       ContratSousTraitant[]
-  assurances     AssuranceSousTraitant[]
-  paiements      PaiementSousTraitant[]
-  disponibilites DisponibiliteSousTraitant[]
-  notations      NotationSousTraitant[]
-  pointages      Pointage[]
+  company              Company                     @relation(fields: [companyId], references: [id])
+  utilisateur          User?                       @relation("CompteSousTraitant", fields: [userId], references: [id], onDelete: SetNull)
+  contrats             ContratSousTraitant[]
+  assurances           AssuranceSousTraitant[]
+  paiements            PaiementSousTraitant[]
+  disponibilites       DisponibiliteSousTraitant[]
+  notations            NotationSousTraitant[]
+  pointages            Pointage[]
+  produitsClients      ClientProduit[]
+  savTickets           SavTicket[]
+  reserves             Reserve[]
+  missions             MissionSousTraitance[]
+  equipementsInstalles Equipement[]                @relation("EquipementInstallateur")
+  equipementsMaintenus Equipement[]                @relation("EquipementMainteneur")
+  plansMaintenance     PlanMaintenance[]
+  ordresMaintenance    OrdreMaintenance[]
 
   @@unique([companyId, siret])
   @@index([companyId, statut])
@@ -1214,7 +1265,7 @@ model ContratSousTraitant {
 }
 
 model AssuranceSousTraitant {
-  id                 Int              @id @default(autoincrement())
+  id                 Int             @id @default(autoincrement())
   companyId          Int
   sousTraitantId     Int
   typeAssurance      TypeAssurance
@@ -1224,9 +1275,9 @@ model AssuranceSousTraitant {
   documentUrl        String?
   /// Uploaded certificate (Step 11); documentUrl stays for external links
   fichierId          Int?
-  statut             AssuranceStatut  @default(VALIDE)
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  statut             AssuranceStatut @default(VALIDE)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   company      Company      @relation(fields: [companyId], references: [id])
   sousTraitant SousTraitant @relation(fields: [sousTraitantId], references: [id], onDelete: Cascade)
@@ -1238,17 +1289,17 @@ model AssuranceSousTraitant {
 }
 
 model PaiementSousTraitant {
-  id             Int             @id @default(autoincrement())
+  id             Int            @id @default(autoincrement())
   companyId      Int
   sousTraitantId Int
   contratId      Int?
-  montantHT      Decimal         @db.Decimal(12, 2)
-  montantTTC     Decimal         @db.Decimal(12, 2)
+  montantHT      Decimal        @db.Decimal(12, 2)
+  montantTTC     Decimal        @db.Decimal(12, 2)
   datePaiement   DateTime
   modePaiement   ModePaiement
-  statut         PaiementStatut  @default(REGLE)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  statut         PaiementStatut @default(REGLE)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   company      Company              @relation(fields: [companyId], references: [id])
   sousTraitant SousTraitant         @relation(fields: [sousTraitantId], references: [id])
@@ -1307,44 +1358,69 @@ model NotationSousTraitant {
 // ═════════════════════════════════════════════════════════════════════════════
 
 model SavTicket {
-  id             Int                @id @default(autoincrement())
-  companyId      Int
-  clientId       Int
-  devisId        Int?
-  factureId      Int?
-  chantierId     Int?
+  id                  Int                @id @default(autoincrement())
+  companyId           Int
+  clientId            Int
+  devisId             Int?
+  factureId           Int?
+  chantierId          Int?
   /// null when the client opened the ticket from his online space (Step 11)
-  createurId     Int?
+  createurId          Int?
   /// INTERNE | ESPACE_CLIENT
-  origine        String             @default("INTERNE")
-  assignedToId   Int?
-  reference      String             @unique
-  titre          String
-  description    String
-  statut         SavTicketStatut    @default(OUVERT)
-  priorite       SavTicketPriorite  @default(NORMALE)
-  categorie      SavTicketCategorie @default(AUTRE)
-  dateEcheance   DateTime?
-  dateResolution DateTime?
+  origine             String             @default("INTERNE")
+  assignedToId        Int?
+  reference           String             @unique
+  titre               String
+  description         String
+  statut              SavTicketStatut    @default(OUVERT)
+  priorite            SavTicketPriorite  @default(NORMALE)
+  categorie           SavTicketCategorie @default(AUTRE)
+  dateEcheance        DateTime?
+  dateResolution      DateTime?
   /// Set when the overdue alert was sent (once per due date; reset when the due date changes)
-  retardNotifieAt DateTime?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  retardNotifieAt     DateTime?
+  /// Product of the client the claim is about
+  clientProduitId     Int?
+  /// Producer of the product, copied at creation: the ticket is handled by this subcontractor
+  sousTraitantId      Int?
+  /// CDC 4.4: warranty decision of the responsable SAV (human, never automatic)
+  garantieId          Int?
+  /// COUVERT | NON_COUVERT ; null = not checked yet
+  garantieDecision    String?
+  garantieMotif       String?
+  garantieDecideParId Int?
+  garantieDecideAt    DateTime?
+  /// CDC 4.3 / 4.6 / 15.6: housing unit, required skill, equipment and maintenance order of origin
+  logementId          Int?
+  competenceRequise   String?
+  equipementId        Int?
+  ordreMaintenanceId  Int?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
 
-  company    Company         @relation(fields: [companyId], references: [id])
-  client     Client          @relation(fields: [clientId], references: [id])
-  devis      Devis?          @relation(fields: [devisId], references: [id], onDelete: SetNull)
-  facture    Facture?        @relation(fields: [factureId], references: [id], onDelete: SetNull)
-  chantier   Chantier?       @relation(fields: [chantierId], references: [id], onDelete: SetNull)
-  createur   User?           @relation("SavTicketCreateur", fields: [createurId], references: [id], onDelete: SetNull)
-  assignedTo User?           @relation("SavTicketAssigne", fields: [assignedToId], references: [id], onDelete: SetNull)
-  notes      SavTicketNote[]
-  historique SavTicketHistorique[]
-  photos     Fichier[]
-  interventions SavIntervention[]
-  enquete       SavEnquete?
+  company           Company                @relation(fields: [companyId], references: [id])
+  client            Client                 @relation(fields: [clientId], references: [id])
+  garantie          Garantie?              @relation(fields: [garantieId], references: [id], onDelete: SetNull)
+  garantieDecidePar User?                  @relation("SavGarantieDecision", fields: [garantieDecideParId], references: [id], onDelete: SetNull)
+  logement          Logement?              @relation(fields: [logementId], references: [id], onDelete: SetNull)
+  equipement        Equipement?            @relation(fields: [equipementId], references: [id], onDelete: SetNull)
+  ordreMaintenance  OrdreMaintenance?      @relation("OrdreTicketsCorrectifs", fields: [ordreMaintenanceId], references: [id], onDelete: SetNull)
+  missions          MissionSousTraitance[]
+  devis             Devis?                 @relation(fields: [devisId], references: [id], onDelete: SetNull)
+  facture           Facture?               @relation(fields: [factureId], references: [id], onDelete: SetNull)
+  chantier          Chantier?              @relation(fields: [chantierId], references: [id], onDelete: SetNull)
+  createur          User?                  @relation("SavTicketCreateur", fields: [createurId], references: [id], onDelete: SetNull)
+  assignedTo        User?                  @relation("SavTicketAssigne", fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes             SavTicketNote[]
+  historique        SavTicketHistorique[]
+  photos            Fichier[]
+  interventions     SavIntervention[]
+  enquete           SavEnquete?
+  clientProduit     ClientProduit?         @relation(fields: [clientProduitId], references: [id], onDelete: SetNull)
+  sousTraitant      SousTraitant?          @relation(fields: [sousTraitantId], references: [id], onDelete: SetNull)
 
   @@index([companyId, statut, priorite])
+  @@index([sousTraitantId])
   @@index([companyId, createdAt])
   @@index([companyId, dateEcheance])
   @@index([clientId])
@@ -1352,36 +1428,57 @@ model SavTicket {
   @@map("sav_tickets")
 }
 
+/// A product the client has (a catalogue prestation), made by us (sousTraitantId null) or by a subcontractor.
+model ClientProduit {
+  id             Int      @id @default(autoincrement())
+  companyId      Int
+  clientId       Int
+  prestationId   Int
+  sousTraitantId Int?
+  chantierId     Int?
+  createdAt      DateTime @default(now())
+
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  prestation   Prestation    @relation(fields: [prestationId], references: [id])
+  sousTraitant SousTraitant? @relation(fields: [sousTraitantId], references: [id], onDelete: SetNull)
+  chantier     Chantier?     @relation(fields: [chantierId], references: [id], onDelete: SetNull)
+  savTickets   SavTicket[]
+
+  @@index([clientId])
+  @@index([companyId, sousTraitantId])
+  @@map("client_produits")
+}
+
 /// CDC SAV 4.5 / 11: one visit of a technician for a ticket. A ticket can have several in a row.
 model SavIntervention {
-  id            Int                    @id @default(autoincrement())
-  ticketId      Int
-  technicienId  Int?
-  debut         DateTime
-  fin           DateTime
-  statut        SavInterventionStatut  @default(PLANIFIEE)
+  id                    Int                   @id @default(autoincrement())
+  ticketId              Int
+  technicienId          Int?
+  debut                 DateTime
+  fin                   DateTime
+  statut                SavInterventionStatut @default(PLANIFIEE)
   /// Address details, access code, material to bring…
-  consignes     String?
+  consignes             String?
   /// Report written by the technician (required to mark it done)
-  diagnostic    String?
-  travaux       String?
-  piecesUtilisees String?
+  diagnostic            String?
+  travaux               String?
+  piecesUtilisees       String?
   /// Reason of the last postponement or of the cancellation
-  motif         String?
+  motif                 String?
   /// How many times the visit was moved (CDC: rescheduling keeps the history)
-  nbReports     Int                    @default(0)
-  demarreeAt    DateTime?
-  realiseeAt    DateTime?
+  nbReports             Int                   @default(0)
+  demarreeAt            DateTime?
+  realiseeAt            DateTime?
   /// CDC SAV 4.8: the client signs the report on site (tablet / phone), or states his reservations
   signatureClientBase64 String?
-  signataireNom String?
-  signeeAt      DateTime?
+  signataireNom         String?
+  signeeAt              DateTime?
   /// false = the client signed with reservations (work not accepted as is)
-  clientAccepte Boolean?
-  reservesClient String?
-  createdById   Int?
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
+  clientAccepte         Boolean?
+  reservesClient        String?
+  createdById           Int?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
   photos     Fichier[]
   ticket     SavTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
@@ -1413,14 +1510,14 @@ model SavEnquete {
 }
 
 model SavTicketNote {
-  id        Int      @id @default(autoincrement())
-  ticketId  Int
+  id            Int      @id @default(autoincrement())
+  ticketId      Int
   /// null = written by the client from his online space
-  userId    Int?
-  contenu   String
+  userId        Int?
+  contenu       String
   /// A team reply shown to the client in his online space (and emailed). false = internal note.
-  visibleClient Boolean @default(false)
-  createdAt DateTime @default(now())
+  visibleClient Boolean  @default(false)
+  createdAt     DateTime @default(now())
 
   ticket SavTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   user   User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -1506,14 +1603,14 @@ model DemoRequest {
 /// Chatbot conversation = one prospect (Step 14). The visitor holds a session token (only its
 /// hash is stored): nobody can read or continue someone else's conversation by guessing an id.
 model ChatSession {
-  id               Int              @id @default(autoincrement())
+  id               Int            @id @default(autoincrement())
   companyId        Int
-  tokenHash        String           @unique
-  statut           ProspectStatut   @default(NOUVEAU)
+  tokenHash        String         @unique
+  statut           ProspectStatut @default(NOUVEAU)
   /// Where the prospect came from: the website chatbot, or an email read in the mailbox (22/10)
-  source           LeadSource       @default(CHATBOT)
+  source           LeadSource     @default(CHATBOT)
   /// Message-ID of the first email (never imported twice)
-  emailMessageId   String?          @unique
+  emailMessageId   String?        @unique
   emailSujet       String?
   clientNom        String?
   clientPrenom     String?
@@ -1530,14 +1627,14 @@ model ChatSession {
   clientId         Int?
   /// Earlier open conversation of the same person (anti-duplicate)
   doublonDeId      Int?
-  demandeDevisId   Int?             @unique
+  demandeDevisId   Int?           @unique
   notesInternes    String?
   motifRejet       String?
   traiteParId      Int?
   traiteLe         DateTime?
-  derniereActivite DateTime         @default(now())
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  derniereActivite DateTime       @default(now())
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   company      Company             @relation(fields: [companyId], references: [id])
   client       Client?             @relation(fields: [clientId], references: [id], onDelete: SetNull)
@@ -1638,37 +1735,46 @@ model AssistantErreur {
 /// A stored file. The bytes live in STORAGE_DIR (outside git and outside the database);
 /// this row holds the metadata. Every download goes through FichiersService.assertCanRead.
 model Fichier {
-  id           Int      @id @default(autoincrement())
-  companyId    Int
+  id                 Int      @id @default(autoincrement())
+  companyId          Int
   /// Path inside STORAGE_DIR, generated by the server (never derived from the client's file name)
-  cle          String   @unique
+  cle                String   @unique
   /// Original name, for display and download only
-  nom          String
-  mime         String
-  taille       Int
+  nom                String
+  mime               String
+  taille             Int
   /// Readable by the people of this job site (chef, sous-traitants given access)
-  chantierId   Int?
+  chantierId         Int?
   /// Photo attached to a site report
-  rapportId    Int?
+  rapportId          Int?
   /// Photo of an after-sales ticket (C42 of 21/10): sent by the client from his space or added by the team
-  savTicketId  Int?
+  savTicketId        Int?
   /// CDC SAV 4.7: photo of one visit, tagged AVANT | PENDANT | APRES, with a caption
-  savInterventionId Int?
-  savPhase     String?
-  legende      String?
-  uploadedById Int?
-  createdAt    DateTime @default(now())
+  savInterventionId  Int?
+  savPhase           String?
+  legende            String?
+  /// CDC 4.4: supporting document of a warranty / proof that a reservation was lifted
+  garantieId         Int?
+  reserveId          Int?
+  ordreMaintenanceId Int?
+  equipementId       Int?
+  uploadedById       Int?
+  createdAt          DateTime @default(now())
 
-  company    Company                 @relation(fields: [companyId], references: [id])
-  chantier   Chantier?               @relation(fields: [chantierId], references: [id], onDelete: SetNull)
-  rapport    RapportChantier?        @relation(fields: [rapportId], references: [id], onDelete: Cascade)
-  savTicket  SavTicket?              @relation(fields: [savTicketId], references: [id], onDelete: Cascade)
-  savIntervention SavIntervention?   @relation(fields: [savInterventionId], references: [id], onDelete: Cascade)
-  uploadedBy User?                   @relation("FichierAuteur", fields: [uploadedById], references: [id], onDelete: SetNull)
-  document   DocumentChantier?
-  assurances AssuranceSousTraitant[]
+  company          Company                 @relation(fields: [companyId], references: [id])
+  chantier         Chantier?               @relation(fields: [chantierId], references: [id], onDelete: SetNull)
+  rapport          RapportChantier?        @relation(fields: [rapportId], references: [id], onDelete: Cascade)
+  savTicket        SavTicket?              @relation(fields: [savTicketId], references: [id], onDelete: Cascade)
+  savIntervention  SavIntervention?        @relation(fields: [savInterventionId], references: [id], onDelete: Cascade)
+  garantie         Garantie?               @relation(fields: [garantieId], references: [id], onDelete: Cascade)
+  reserve          Reserve?                @relation(fields: [reserveId], references: [id], onDelete: Cascade)
+  ordreMaintenance OrdreMaintenance?       @relation(fields: [ordreMaintenanceId], references: [id], onDelete: Cascade)
+  equipement       Equipement?             @relation(fields: [equipementId], references: [id], onDelete: Cascade)
+  uploadedBy       User?                   @relation("FichierAuteur", fields: [uploadedById], references: [id], onDelete: SetNull)
+  document         DocumentChantier?
+  assurances       AssuranceSousTraitant[]
   /// Before / after photo of a task (26/10)
-  photoAvancement PhotoAvancement?
+  photoAvancement  PhotoAvancement?
 
   @@index([companyId])
   @@index([chantierId])
@@ -2023,7 +2129,6 @@ enum ProspectStatut {
   REJETE
 }
 
-
 /// Imported price list (CSV, 29/10): reference price range of a prestation or a material, used
 /// when the company has too few signed quotes / orders of its own. Each import replaces the list.
 model PrixReference {
@@ -2048,4 +2153,397 @@ model PrixReference {
   @@index([companyId, prestationId])
   @@index([companyId, materiauId])
   @@map("prix_references")
+}
+
+/// CDC SAV 4.4: a warranty of a job site (legal ones generated from the end of works, or contractual).
+model Garantie {
+  id               Int          @id @default(autoincrement())
+  companyId        Int
+  chantierId       Int
+  type             GarantieType
+  /// Scope: lot, equipment… (free text)
+  libelle          String?
+  dateDebut        DateTime
+  dateFin          DateTime
+  conditions       String?
+  logementId       Int?
+  equipementId     Int?
+  /// Set when the "expires soon" alert was sent (reset when dateFin changes)
+  alerteNotifieeAt DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  company    Company     @relation(fields: [companyId], references: [id])
+  chantier   Chantier    @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  logement   Logement?   @relation(fields: [logementId], references: [id], onDelete: SetNull)
+  equipement Equipement? @relation(fields: [equipementId], references: [id], onDelete: SetNull)
+  documents  Fichier[]
+  tickets    SavTicket[]
+
+  @@index([companyId, dateFin])
+  @@index([chantierId])
+  @@map("garanties")
+}
+
+/// CDC SAV 4.4: a reservation noted at handover (PV de réception) or later, followed until lifted.
+model Reserve {
+  id               Int           @id @default(autoincrement())
+  companyId        Int
+  chantierId       Int
+  description      String
+  localisation     String?
+  /// RECEPTION | PARFAIT_ACHEVEMENT | AUTRE
+  origine          String        @default("RECEPTION")
+  logementId       Int?
+  dateConstat      DateTime
+  dateEcheance     DateTime?
+  statut           ReserveStatut @default(OUVERTE)
+  /// Who must lift it: a person of the company or a subcontractor
+  responsableId    Int?
+  sousTraitantId   Int?
+  dateLevee        DateTime?
+  commentaireLevee String?
+  leveeParId       Int?
+  retardNotifieAt  DateTime?
+  createdById      Int?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  chantier     Chantier      @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  responsable  User?         @relation("ReserveResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  leveePar     User?         @relation("ReserveLeveePar", fields: [leveeParId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("ReserveCreateur", fields: [createdById], references: [id], onDelete: SetNull)
+  sousTraitant SousTraitant? @relation(fields: [sousTraitantId], references: [id], onDelete: SetNull)
+  logement     Logement?     @relation(fields: [logementId], references: [id], onDelete: SetNull)
+  preuves      Fichier[]
+
+  @@index([companyId, statut])
+  @@index([chantierId])
+  @@map("reserves")
+}
+
+enum GarantieType {
+  PARFAIT_ACHEVEMENT
+  BIENNALE
+  DECENNALE
+  CONSTRUCTEUR
+  CONTRAT
+  AUTRE
+}
+
+enum ReserveStatut {
+  OUVERTE
+  EN_COURS
+  LEVEE
+}
+
+// ── CDC SAV 14: missions given to a subcontractor ───────────────────────────
+
+/// One mission per subcontractor and per ticket (a ticket may need several companies).
+/// Its status is distinct from the ticket's (CDC 14.5).
+model MissionSousTraitance {
+  id                  Int           @id @default(autoincrement())
+  companyId           Int
+  ticketId            Int
+  sousTraitantId      Int
+  statut              MissionStatut @default(A_TRANSMETTRE)
+  /// Information for the subcontractor (what to do, access…)
+  instructions        String?
+  transmiseAt         DateTime?
+  /// Deadline to accept; the responsable SAV is alerted once past it
+  reponseAvant        DateTime?
+  relanceNotifieeAt   DateTime?
+  accepteeAt          DateTime?
+  refusMotif          String?
+  /// Technician of the subcontractor (not a user of the CRM)
+  technicienNom       String?
+  technicienTelephone String?
+  creneauDebut        DateTime?
+  creneauFin          DateTime?
+  creneauValideAt     DateTime?
+  interventionId      Int?
+  compteRendu         String?
+  crSoumisAt          DateTime?
+  repriseMotif        String?
+  nbReprises          Int           @default(0)
+  valideeAt           DateTime?
+  valideParId         Int?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  company      Company             @relation(fields: [companyId], references: [id])
+  ticket       SavTicket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sousTraitant SousTraitant        @relation(fields: [sousTraitantId], references: [id], onDelete: Cascade)
+  validePar    User?               @relation("MissionValidePar", fields: [valideParId], references: [id], onDelete: SetNull)
+  historique   MissionHistorique[]
+
+  @@index([companyId, statut])
+  @@index([ticketId])
+  @@index([sousTraitantId, statut])
+  @@map("missions_sous_traitance")
+}
+
+/// Every transmission, acceptance, refusal, technician change and validation, timestamped (CDC 14.7).
+model MissionHistorique {
+  id          Int           @id @default(autoincrement())
+  missionId   Int
+  statut      MissionStatut
+  commentaire String?
+  userId      Int?
+  createdAt   DateTime      @default(now())
+
+  mission MissionSousTraitance @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  user    User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([missionId])
+  @@map("missions_historique")
+}
+
+enum MissionStatut {
+  A_TRANSMETTRE
+  TRANSMISE
+  ACCEPTEE
+  REFUSEE
+  RDV_PROPOSE
+  PLANIFIEE
+  EN_COURS
+  CR_SOUMIS
+  REPRISE_DEMANDEE
+  VALIDEE
+  ANNULEE
+}
+
+// ── CDC SAV 4.5: absences of the technicians ────────────────────────────────
+
+model Indisponibilite {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  userId    Int
+  debut     DateTime
+  fin       DateTime
+  /// CONGE | ABSENCE | FORMATION | AUTRE
+  type      String   @default("CONGE")
+  motif     String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, debut])
+  @@map("indisponibilites")
+}
+
+// ── CDC SAV 4.3: housing units of a job site ────────────────────────────────
+
+model Logement {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  chantierId    Int
+  /// Building / block ("A", "Bât. 2"); empty for a single building
+  batiment      String   @default("")
+  etage         String?
+  /// Lot / apartment number, or the name of a common area
+  numero        String
+  /// T1…T5, maison, local…
+  type          String?
+  surface       Decimal? @db.Decimal(8, 2)
+  partieCommune Boolean  @default(false)
+  /// Owner / occupant
+  clientId      Int?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  chantier    Chantier     @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  client      Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  savTickets  SavTicket[]
+  reserves    Reserve[]
+  garanties   Garantie[]
+  equipements Equipement[]
+
+  @@unique([chantierId, batiment, numero])
+  @@index([companyId])
+  @@map("logements")
+}
+
+// ── CDC SAV 15: preventive maintenance ──────────────────────────────────────
+
+model Equipement {
+  id                  Int       @id @default(autoincrement())
+  companyId           Int
+  chantierId          Int
+  logementId          Int?
+  clientId            Int?
+  /// Climatisation, chaudière, VMC, ascenseur…
+  categorie           String
+  marque              String?
+  modele              String?
+  numeroSerie         String?
+  reference           String?
+  localisation        String?
+  dateInstallation    DateTime?
+  fournisseur         String?
+  installateurId      Int?
+  mainteneurId        Int?
+  garantieDebut       DateTime?
+  garantieFin         DateTime?
+  dureeVieAnnees      Int?
+  conditionsEntretien String?
+  actif               Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  company      Company            @relation(fields: [companyId], references: [id])
+  chantier     Chantier           @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  logement     Logement?          @relation(fields: [logementId], references: [id], onDelete: SetNull)
+  client       Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  installateur SousTraitant?      @relation("EquipementInstallateur", fields: [installateurId], references: [id], onDelete: SetNull)
+  mainteneur   SousTraitant?      @relation("EquipementMainteneur", fields: [mainteneurId], references: [id], onDelete: SetNull)
+  plans        PlanMaintenance[]
+  ordres       OrdreMaintenance[]
+  savTickets   SavTicket[]
+  garanties    Garantie[]
+  documents    Fichier[]
+
+  @@index([companyId, categorie])
+  @@index([chantierId])
+  @@map("equipements")
+}
+
+model PlanMaintenance {
+  id                   Int        @id @default(autoincrement())
+  companyId            Int
+  equipementId         Int
+  libelle              String
+  /// Months between two services (1, 3, 6, 12…)
+  periodiciteMois      Int
+  prochaineEcheance    DateTime
+  dureeEstimeeMinutes  Int        @default(60)
+  /// Operations to tick on each service
+  checklist            String[]   @default([])
+  /// Provider: a subcontractor, or an internal technician
+  sousTraitantId       Int?
+  technicienId         Int?
+  contratReference     String?
+  contratFin           DateTime?
+  /// The order is created this many days before the due date
+  delaiPrevenanceJours Int        @default(15)
+  /// Days of tolerance after the due date before the order is late
+  toleranceJours       Int        @default(7)
+  /// true: the planner validates each order before it reaches the provider
+  validationRequise    Boolean    @default(true)
+  statut               PlanStatut @default(ACTIF)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  company      Company            @relation(fields: [companyId], references: [id])
+  equipement   Equipement         @relation(fields: [equipementId], references: [id], onDelete: Cascade)
+  sousTraitant SousTraitant?      @relation(fields: [sousTraitantId], references: [id], onDelete: SetNull)
+  technicien   User?              @relation("PlanTechnicien", fields: [technicienId], references: [id], onDelete: SetNull)
+  ordres       OrdreMaintenance[]
+
+  @@index([companyId, statut, prochaineEcheance])
+  @@map("plans_maintenance")
+}
+
+model OrdreMaintenance {
+  id              Int         @id @default(autoincrement())
+  companyId       Int
+  reference       String      @unique
+  planId          Int
+  equipementId    Int
+  echeance        DateTime
+  statut          OrdreStatut @default(A_VALIDER)
+  debut           DateTime?
+  fin             DateTime?
+  technicienId    Int?
+  sousTraitantId  Int?
+  /// [{ libelle, fait, commentaire }]
+  checklist       Json        @default("[]")
+  releves         String?
+  rapport         String?
+  realiseAt       DateTime?
+  motif           String?
+  nbReports       Int         @default(0)
+  rappelEnvoyeAt  DateTime?
+  retardNotifieAt DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  company           Company         @relation(fields: [companyId], references: [id])
+  plan              PlanMaintenance @relation(fields: [planId], references: [id], onDelete: Cascade)
+  equipement        Equipement      @relation(fields: [equipementId], references: [id], onDelete: Cascade)
+  technicien        User?           @relation("OrdreTechnicien", fields: [technicienId], references: [id], onDelete: SetNull)
+  sousTraitant      SousTraitant?   @relation(fields: [sousTraitantId], references: [id], onDelete: SetNull)
+  photos            Fichier[]
+  ticketsCorrectifs SavTicket[]     @relation("OrdreTicketsCorrectifs")
+
+  @@unique([planId, echeance])
+  @@index([companyId, statut, echeance])
+  @@map("ordres_maintenance")
+}
+
+enum PlanStatut {
+  ACTIF
+  SUSPENDU
+  RESILIE
+  TERMINE
+}
+
+enum OrdreStatut {
+  A_VALIDER
+  A_PLANIFIER
+  PLANIFIE
+  EN_COURS
+  REALISE
+  REPORTE
+  ANNULE
+}
+
+// ── CDC SAV 4.9 / 6: sent notifications log, WhatsApp, message templates ────
+
+model EnvoiNotification {
+  id            Int      @id @default(autoincrement())
+  companyId     Int?
+  /// EMAIL | WHATSAPP
+  canal         String
+  destinataire  String
+  /// Business event (SAV_SUIVI, SAV_ENQUETE, MAINTENANCE_RAPPEL…)
+  evenement     String?
+  sujet         String?
+  contenu       String
+  /// Kept to retry a failed email
+  html          String?
+  /// ENVOYE | ECHEC | NON_CONFIGURE | SANS_CONSENTEMENT
+  statut        String
+  erreur        String?
+  /// Id returned by the provider
+  fournisseurId String?
+  tentatives    Int      @default(1)
+  ticketId      Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company Company? @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, createdAt])
+  @@index([statut])
+  @@map("envois_notification")
+}
+
+/// A company's own wording for a client message; placeholders {client} {reference} {titre} {statut} {date}
+model ModeleMessage {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  code      String
+  sujet     String?
+  corps     String
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code])
+  @@map("modeles_message")
 }

@@ -11,6 +11,7 @@ export const ReferencePrefix = {
   COMMANDE_FOURNISSEUR: 'CMD',
   SAV: 'SAV',
   CONTRAT_SOUS_TRAITANT: 'CST',
+  MAINTENANCE: 'MNT',
 } as const;
 export type ReferencePrefix = (typeof ReferencePrefix)[keyof typeof ReferencePrefix];
 

@@ -25,6 +25,12 @@ export class CreateSavTicketDto {
   @Min(1)
   clientId: number;
 
+  @ApiPropertyOptional({ description: 'Produit du client concerné : produit d’un sous-traitant → ticket confié à lui' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  clientProduitId?: number;
+
   @ApiPropertyOptional({ description: 'Devis, facture ou chantier concerné (du même client)' })
   @IsOptional()
   @IsInt()
@@ -77,6 +83,25 @@ export class CreateSavTicketDto {
   @IsOptional()
   @IsDateString()
   dateEcheance?: string;
+
+  @ApiPropertyOptional({ description: 'Logement / lot du chantier (CDC 4.3)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  logementId?: number;
+
+  @ApiPropertyOptional({ description: 'Équipement concerné (CDC 15.6)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  equipementId?: number;
+
+  @ApiPropertyOptional({ description: 'Compétence requise pour intervenir (CDC 4.6)' })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(60)
+  competenceRequise?: string;
 }
 
 export class UpdateSavTicketDto {
@@ -111,6 +136,19 @@ export class UpdateSavTicketDto {
   @IsInt()
   @Min(1)
   assignedToId?: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  logementId?: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(60)
+  competenceRequise?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -153,6 +191,12 @@ export class QuerySavDto extends PaginationQueryDto {
   @ToBoolean()
   @IsBoolean()
   enRetard?: boolean;
+
+  @ApiPropertyOptional({ description: 'Tickets confiés à ce sous-traitant' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  sousTraitantId?: number;
 }
 
 export class SavNoteDto {
@@ -221,6 +265,12 @@ export class SavDoublonsQueryDto {
   @IsInt()
   @Min(1)
   chantierId?: number;
+
+  @ApiPropertyOptional({ description: 'Logement (CDC 4.3) : doublons du même logement en premier' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  logementId?: number;
 }
 
 // -- interventions (CDC SAV 4.5 / 11) --

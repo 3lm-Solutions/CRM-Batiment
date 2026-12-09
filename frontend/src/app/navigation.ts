@@ -1,13 +1,12 @@
 import {
-  TrendingUp,
-  UserSearch,
+  BarChart3,
   BookOpen,
   Bot,
+  Boxes,
   CalendarDays,
   CalendarRange,
-  Clock,
-  Boxes,
   ClipboardList,
+  Clock,
   Factory,
   FileText,
   FolderOpen,
@@ -20,12 +19,15 @@ import {
   Receipt,
   Settings,
   ShieldCheck,
+  Send,
+  TrendingUp,
   Truck,
-  UserCog,
-  UserCircle2,
-  Users,
-  Wrench,
   type LucideIcon,
+  UserCircle2,
+  UserCog,
+  Users,
+  UserSearch,
+  Wrench,
 } from 'lucide-react';
 import type { Role } from '@/shared';
 
@@ -37,6 +39,8 @@ export interface NavItem {
   roles: Role[];
   /** Exact match only (for a parent route like /portail) */
   end?: boolean;
+  /** Sub-routes that have their own menu item (not highlighted here) */
+  exclude?: string[];
 }
 
 const BUREAU: Role[] = ['ADMIN', 'TECHNICO', 'ASSISTANTE'];
@@ -56,7 +60,12 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
       { to: '/planning', label: 'Planning', description: 'Calendrier des équipes', icon: CalendarRange, roles: STAFF },
       { to: '/pointages', label: 'Pointages', description: 'Heures des sous-traitants', icon: Clock, roles: STAFF },
       { to: '/commandes', label: 'Commandes fournisseur', description: 'Commandes et réceptions', icon: Truck, roles: STAFF },
-      { to: '/sav', label: 'SAV', description: 'Tickets et interventions', icon: Wrench, roles: [...STAFF, ...SAV_EQUIPE] },
+      { to: '/sav', label: 'SAV', description: 'Tickets et interventions', icon: Wrench, roles: [...STAFF, ...SAV_EQUIPE], exclude: ['/sav/tableau-de-bord', '/sav/planning'] },
+      { to: '/sav/planning', label: 'Planning SAV', description: 'Techniciens, absences, compétences', icon: CalendarDays, roles: [...STAFF, ...SAV_EQUIPE] },
+      { to: '/sav/tableau-de-bord', label: 'Tableau de bord SAV', description: 'Délais, satisfaction, exports', icon: BarChart3, roles: [...STAFF, ...SAV_EQUIPE] },
+      { to: '/maintenance', label: 'Maintenance préventive', description: 'Équipements, plans, ordres', icon: CalendarDays, roles: [...STAFF, ...SAV_EQUIPE] },
+      { to: '/envois', label: 'Envois aux clients', description: 'Emails, WhatsApp, relances', icon: Send, roles: ['ADMIN', 'RESPONSABLE_SAV'] },
+      { to: '/garanties', label: 'Garanties et réserves', description: 'Échéances, réserves à lever', icon: ShieldCheck, roles: [...STAFF, ...SAV_EQUIPE] },
     ],
   },
   {
@@ -97,6 +106,8 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
       { to: '/portail/chantiers', label: 'Mes chantiers', description: 'Tâches et documents', icon: HardHat, roles: ['SOUS_TRAITANT'] },
       { to: '/portail/rapports', label: 'Mes rapports', description: 'Comptes rendus et photos', icon: NotebookPen, roles: ['SOUS_TRAITANT'] },
       { to: '/portail/dossier', label: 'Mon dossier', description: 'Assurances et contrats', icon: FolderOpen, roles: ['SOUS_TRAITANT'] },
+      { to: '/portail/sav', label: 'SAV', description: 'Réclamations sur mes produits', icon: Wrench, roles: ['SOUS_TRAITANT'] },
+      { to: '/portail/maintenance', label: 'Mes maintenances', description: 'Visites d’entretien confiées', icon: Wrench, roles: ['SOUS_TRAITANT'] },
       { to: '/portail/heures', label: 'Mes heures', description: 'Pointage par jour et chantier', icon: Clock, roles: ['SOUS_TRAITANT'] },
       { to: '/portail/disponibilites', label: 'Mes disponibilités', description: 'Périodes libres ou occupées', icon: CalendarDays, roles: ['SOUS_TRAITANT'] },
       { to: '/portail/commandes', label: 'Mes commandes', description: 'À confirmer et expédier', icon: Truck, roles: ['FOURNISSEUR'] },

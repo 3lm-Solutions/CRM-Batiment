@@ -34,8 +34,14 @@ import { PortailHomePage } from '@/features/portail-st/PortailHomePage';
 import { StChantierPage, StChantiersPage, StDossierPage, StRapportsPage } from '@/features/portail-st/StPages';
 import { StDisponibilitesPage } from '@/features/portail-st/StDisponibilitesPage';
 import { ClientDevisPage } from '@/features/public/ClientDevisPage';
+import { SavDashboardPage } from '@/features/sav/SavDashboardPage';
+import { SavPlanningPage } from '@/features/sav/SavPlanningPage';
+import { EnvoisPage } from '@/features/envois/EnvoisPage';
+import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
+import { EquipementDetailPage } from '@/features/maintenance/EquipementDetailPage';
 import { SavDetailPage } from '@/features/sav/SavDetailPage';
 import { SavPage } from '@/features/sav/SavPage';
+import { GarantiesPage } from '@/features/garanties/GarantiesPage';
 import { SousTraitantDetailPage } from '@/features/sous-traitants/SousTraitantDetailPage';
 import { SousTraitantsPage } from '@/features/sous-traitants/SousTraitantsPage';
 import { StockPage } from '@/features/stock/StockPage';
@@ -46,6 +52,8 @@ import { SavEnquetePage } from '@/features/public/SavEnquetePage';
 import { PlanningPage } from '@/features/planning/PlanningPage';
 import { PointagesPage } from '@/features/pointages/PointagesPage';
 import { StHeuresPage } from '@/features/portail-st/StHeuresPage';
+import { StSavPage } from '@/features/portail-st/StSavPage';
+import { StMaintenancePage } from '@/features/portail-st/StMaintenancePage';
 import { AppLayout } from '@/layouts/AppLayout';
 import { RequireAuth, RequireRoles, RoleHome } from './guards';
 import { NotFoundPage } from './placeholders';
@@ -141,7 +149,13 @@ export const router = createBrowserRouter([
           page('sous-traitants', ST_READERS, <SousTraitantsPage />, 'Sous-traitants'),
           page('sous-traitants/:id', ST_READERS, <SousTraitantDetailPage />, 'Sous-traitant'),
           page('sav', [...STAFF, ...SAV_EQUIPE], <SavPage />, 'SAV'),
+          page('maintenance', [...STAFF, ...SAV_EQUIPE], <MaintenancePage />, 'Maintenance préventive'),
+          page('maintenance/equipements/:id', [...STAFF, ...SAV_EQUIPE], <EquipementDetailPage />, 'Équipement'),
+          page('envois', ['ADMIN', 'RESPONSABLE_SAV'], <EnvoisPage />, 'Envois aux clients'),
+          page('sav/planning', [...STAFF, ...SAV_EQUIPE], <SavPlanningPage />, 'Planning SAV'),
+          page('sav/tableau-de-bord', [...STAFF, ...SAV_EQUIPE], <SavDashboardPage />, 'Tableau de bord SAV'),
           page('sav/:id', [...STAFF, ...SAV_EQUIPE], <SavDetailPage />, 'Ticket SAV'),
+          page('garanties', [...STAFF, ...SAV_EQUIPE], <GarantiesPage />, 'Garanties et réserves'),
 
           // ── référentiel ──
           page('catalogue', STAFF, <CataloguePage />, 'Catalogue'),
@@ -156,6 +170,9 @@ export const router = createBrowserRouter([
           page('portail/chantiers/:id', ['SOUS_TRAITANT'], <StChantierPage />, 'Chantier'),
           page('portail/rapports', ['SOUS_TRAITANT'], <StRapportsPage />, 'Mes rapports'),
           page('portail/dossier', ['SOUS_TRAITANT'], <StDossierPage />, 'Mon dossier'),
+          page('portail/sav', ['SOUS_TRAITANT'], <StSavPage />, 'SAV'),
+          page('portail/sav/:id', ['SOUS_TRAITANT'], <SavDetailPage />, 'Ticket SAV'),
+          page('portail/maintenance', ['SOUS_TRAITANT'], <StMaintenancePage />, 'Mes maintenances'),
           page('portail/heures', ['SOUS_TRAITANT'], <StHeuresPage />, 'Mes heures'),
           page('portail/disponibilites', ['SOUS_TRAITANT'], <StDisponibilitesPage />, 'Mes disponibilités'),
           page('portail/commandes', ['FOURNISSEUR'], <FournisseurCommandesPage />, 'Mes commandes'),

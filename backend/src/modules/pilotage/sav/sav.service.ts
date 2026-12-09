@@ -37,7 +37,25 @@ import { type SavEvent, SavEvents } from './sav.events';
 import { SavMachine } from './sav-status';
 import { eligibiliteSav } from './sav-rules';
 import { echeanceParDefaut, SAV_TERMINE } from './sav-delais';
+import { savScope } from './sav-scope';
 import { ENQUETE_SELECT, SavEnquetesService } from './sav-enquetes.service';
+import { MISSION_INCLUDE, SavMissionsService } from './sav-missions.service';
+import { SavPlanningService } from './sav-planning.service';
+import { ClientNotifierService } from '../../core/mail/client-notifier.service';
+
+/** Internal only: the visit (date or « annulée ») sent as the WhatsApp « intervention » message. */
+type Visite = { visite?: string };
+
+/** Status words of the WhatsApp follow-up message. */
+const STATUT_CLIENT: Partial<Record<SavTicketStatut, string>> = {
+  OUVERT: 'demande enregistrée',
+  EN_COURS: 'prise en charge',
+  PLANIFIE: 'intervention planifiée',
+  EN_ATTENTE_CLIENT: 'en attente de votre retour',
+  RESOLU: 'résolu',
+  CLOTURE: 'clôturé',
+  REJETE: 'non retenu',
+};
 
 const INCLUDE = {
   client: { select: { id: true, nom: true, prenom: true, telephone: true } },
@@ -46,6 +64,8 @@ const INCLUDE = {
   chantier: { select: { id: true, reference: true } },
   createur: { select: { id: true, nom: true, prenom: true } },
   assignedTo: { select: { id: true, nom: true, prenom: true } },
+  sousTraitant: { select: { id: true, nom: true, userId: true } },
+  clientProduit: { select: { id: true, prestation: { select: { id: true, nom: true } } } },
   notes: {
     orderBy: { createdAt: 'asc' },
     include: { user: { select: { id: true, nom: true, prenom: true } } },
@@ -68,6 +88,10 @@ const INCLUDE = {
     },
   },
   enquete: { select: ENQUETE_SELECT },
+  missions: { orderBy: { createdAt: 'asc' }, include: MISSION_INCLUDE },
+  logement: { select: { id: true, batiment: true, etage: true, numero: true } },
+  equipement: { select: { id: true, categorie: true, marque: true, modele: true } },
+  ordreMaintenance: { select: { id: true, reference: true } },
 } satisfies Prisma.SavTicketInclude;
 
 /** Photos per ticket (C42 of 21/10): enough to show the problem, small enough for a phone upload. */
@@ -82,15 +106,39 @@ export class SavService {
     private readonly references: ReferenceService,
     private readonly events: EventEmitter2,
     private readonly mail: MailService,
+    private readonly notifier: ClientNotifierService,
     private readonly fichiers: FichiersService,
     private readonly enquetes: SavEnquetesService,
+    private readonly missions: SavMissionsService,
+    private readonly planning: SavPlanningService,
   ) {}
 
   async findAll(user: AuthUser, query: QuerySavDto) {
+    const where = this.where(user, query);
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.savTicket.findMany({
+        where,
+        // PostgreSQL orders enums by declaration (BASSE < … < URGENTE): urgent first, across ALL pages
+        orderBy: [{ priorite: 'desc' }, { createdAt: 'desc' }],
+        include: {
+          client: { select: { id: true, nom: true } },
+          assignedTo: { select: { id: true, nom: true, prenom: true } },
+          sousTraitant: { select: { id: true, nom: true, userId: true } },
+          clientProduit: { select: { id: true, prestation: { select: { id: true, nom: true } } } },
+        },
+        ...toSkipTake(query),
+      }),
+      this.prisma.savTicket.count({ where }),
+    ]);
+    return paginate(rows, total, query);
+  }
+
+  /** Filters of the list (also used by the export). */
+  where(user: AuthUser, query: Omit<QuerySavDto, 'page' | 'limit'>): Prisma.SavTicketWhereInput {
     // The role scope (e.g. a chef's own job sites) is ANDed with the filters: a filter or a
     // search can narrow it but never replace it (a spread let `chefChantierId: undefined`
     // or a search `OR` silently override the scope).
-    const where: Prisma.SavTicketWhereInput = {
+    return {
       AND: [
         this.scope(user),
         {
@@ -99,6 +147,7 @@ export class SavService {
           categorie: query.categorie,
           clientId: query.clientId,
           assignedToId: query.assignedToId,
+          sousTraitantId: query.sousTraitantId,
           ...(query.enRetard && {
             dateEcheance: { lt: new Date() },
             statut: { notIn: SAV_TERMINE, ...(query.statuts?.length && { in: query.statuts }) },
@@ -113,38 +162,26 @@ export class SavService {
         },
       ],
     };
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.savTicket.findMany({
-        where,
-        // PostgreSQL orders enums by declaration (BASSE < … < URGENTE): urgent first, across ALL pages
-        orderBy: [{ priorite: 'desc' }, { createdAt: 'desc' }],
-        include: {
-          client: { select: { id: true, nom: true } },
-          assignedTo: { select: { id: true, nom: true, prenom: true } },
-        },
-        ...toSkipTake(query),
-      }),
-      this.prisma.savTicket.count({ where }),
-    ]);
-    return paginate(rows, total, query);
   }
 
   /**
    * Duplicate detection: tickets still open for the same client (and same job site when given),
    * shown before creating a new one so the team adds to the existing ticket instead.
    */
-  async doublons(user: AuthUser, clientId: number | undefined, chantierId: number | undefined) {
+  async doublons(user: AuthUser, clientId: number | undefined, chantierId: number | undefined, logementId?: number) {
     if (!clientId && !chantierId) return [];
     return this.prisma.savTicket.findMany({
       where: {
         ...this.scope(user),
         ...(clientId && { clientId }),
         ...(chantierId && { chantierId }),
+        // Collective housing: a ticket of another flat is not a duplicate (CDC 4.3)
+        ...(logementId && { OR: [{ logementId }, { logementId: null }] }),
         statut: { notIn: [SavTicketStatut.RESOLU, SavTicketStatut.CLOTURE, SavTicketStatut.REJETE] },
       },
       orderBy: { createdAt: 'desc' },
       take: 5,
-      select: { id: true, reference: true, titre: true, statut: true, createdAt: true, chantier: { select: { reference: true } } },
+      select: { id: true, reference: true, titre: true, statut: true, createdAt: true, chantier: { select: { reference: true } }, logement: { select: { batiment: true, numero: true } } },
     });
   }
 
@@ -162,12 +199,18 @@ export class SavService {
     if (user.role === Role.CHEF_CHANTIER) dto = await this.chefDto(user, dto);
     await this.assertLinks(user.companyId, dto);
     await this.assertAssignee(user.companyId, dto.assignedToId);
-    // Étape 2 (26/10): only on a finished job site, within the SAV period — the ADMIN may override
-    const exception = await this.assertSavPossible(
-      user.companyId,
-      dto.chantierId,
-      user.role === Role.ADMIN || user.role === Role.RESPONSABLE_SAV,
-    );
+    const route = await this.routage(user.companyId, dto.clientId, dto.clientProduitId);
+    if (route.chantierId && !dto.chantierId) dto = { ...dto, chantierId: route.chantierId };
+    // Étape 2 (26/10): only on a finished job site, within the SAV period — the ADMIN may override.
+    // A product without job site (sold / installed apart) is under its producer's guarantee.
+    const exception =
+      route.produit && !dto.chantierId
+        ? null
+        : await this.assertSavPossible(
+            user.companyId,
+            dto.chantierId,
+            user.role === Role.ADMIN || user.role === Role.RESPONSABLE_SAV,
+          );
 
     const ticket = await this.prisma.$transaction(async (tx) => {
       const created = await tx.savTicket.create({
@@ -179,6 +222,8 @@ export class SavService {
             : echeanceParDefaut(dto.priorite ?? 'NORMALE', new Date()),
           companyId: user.companyId,
           createurId: user.id,
+          // Producer of the product: proposed as subcontractor (a mission, CDC 14.3)
+          sousTraitantId: route.sousTraitantId,
           reference: await this.references.next(ReferencePrefix.SAV, user.companyId, tx),
         },
       });
@@ -196,7 +241,11 @@ export class SavService {
         });
       return created;
     });
+    // The subcontractor is told by his own notification (link to his portal)
     this.emit(SavEvents.CREE, ticket);
+    await this.missions.proposerDepuisProduit(ticket.id);
+    // CDC 4.9: acknowledgement to the client (email / WhatsApp « ticket créé »)
+    await this.notifyClient(ticket.id, { statut: 'OUVERT', creation: true });
     return this.findOne(user, ticket.id);
   }
 
@@ -205,6 +254,12 @@ export class SavService {
     if (ticket.statut === 'CLOTURE')
       throw new BusinessException('TICKET_CLOTURE', 'Un ticket clôturé ne se modifie plus.');
     await this.assertAssignee(user.companyId, dto.assignedToId);
+    if (dto.logementId) {
+      const ok = await this.prisma.logement.count({
+        where: { id: dto.logementId, companyId: user.companyId, chantierId: ticket.chantier?.id ?? -1 },
+      });
+      if (!ok) throw new BusinessException('LIEN_INVALIDE', 'Ce logement n’appartient pas au chantier du ticket.');
+    }
 
     // A new priority moves the due date (from the creation), unless a date is given at the same time
     // `new Date`: a date-only value ("2026-12-01") passes @IsDateString but Prisma wants a full ISO date
@@ -232,7 +287,7 @@ export class SavService {
   }
 
   /** prendre-en-charge / attente-client / resoudre / cloturer / rouvrir */
-  async transition(user: AuthUser, id: number, to: SavTicketStatut, dto: ResoudreSavDto = {}) {
+  async transition(user: AuthUser, id: number, to: SavTicketStatut, dto: ResoudreSavDto & Visite = {}) {
     const ticket = await this.findOne(user, id);
     SavMachine.assert(ticket.statut, to);
 
@@ -244,6 +299,8 @@ export class SavService {
           ...(to === 'RESOLU' && { dateResolution: new Date() }),
           ...(to === 'EN_COURS' && ticket.statut === 'RESOLU' && { dateResolution: null }),
           ...(to === 'REJETE' && { dateResolution: new Date() }),
+          // Closed without going through RESOLU (duplicate, no follow-up…): it ends now
+          ...(to === 'CLOTURE' && !ticket.dateResolution && { dateResolution: new Date() }),
           ...(to === 'EN_COURS' && ticket.statut === 'REJETE' && { dateResolution: null }),
           // Taking a ticket assigns it to you if nobody had it
           ...(to === 'EN_COURS' && !ticket.assignedTo && { assignedToId: user.id }),
@@ -267,13 +324,13 @@ export class SavService {
       }
     });
     // Follow-up for the client (decision G of 20/10): every status change is emailed to him
-    await this.notifyClient(id, { statut: to, message: dto.visibleClient ? dto.note : null });
+    await this.notifyClient(id, { statut: to, message: dto.visibleClient ? dto.note : null, visite: dto.visite });
     // Satisfaction survey (once per ticket) when it is closed
     if (to === 'CLOTURE') await this.enquetes.envoyer(id);
     return this.findOne(user, id);
   }
 
-  async addNote(user: AuthUser, id: number, dto: SavNoteDto) {
+  async addNote(user: AuthUser, id: number, dto: SavNoteDto & Visite) {
     const ticket = await this.findOne(user, id);
     if (ticket.statut === 'CLOTURE')
       throw new BusinessException('TICKET_CLOTURE', 'Un ticket clôturé ne reçoit plus de notes.');
@@ -286,7 +343,7 @@ export class SavService {
       },
     });
     // A reply to the client shows in his online space and is emailed to him
-    if (dto.visibleClient) await this.notifyClient(id, { message: dto.contenu });
+    if (dto.visibleClient) await this.notifyClient(id, { message: dto.contenu, visite: dto.visite });
     return this.findOne(user, id);
   }
 
@@ -299,7 +356,11 @@ export class SavService {
         'TICKET_FERME',
         'Rouvrez le ticket avant de planifier une intervention.',
       );
-    const { debut, fin } = await this.assertCreneau(user, dto);
+    // CDC 14.3: the subcontractor proposes a slot in his mission; the responsable validates it
+    if (user.role === Role.SOUS_TRAITANT)
+      throw new BusinessException('PROPOSER_CRENEAU', 'Proposez un créneau depuis la mission : le responsable SAV le valide.');
+    const { debut, fin } = await this.assertCreneau(user, dto, undefined, id);
+    const visite = creneau(debut, fin);
     await this.prisma.savIntervention.create({
       data: {
         ticketId: id,
@@ -310,17 +371,28 @@ export class SavService {
         createdById: user.id,
       },
     });
-    const message = `Intervention prévue le ${creneau(debut, fin)}.`;
-    // The ticket follows: « Planifié » (and the client is emailed the date)
+    const message = `Intervention prévue le ${visite}.`;
+    // The ticket follows: « Planifié » (and the client is told the date: email / WhatsApp)
     if (ticket.statut !== 'PLANIFIE' && SavMachine.can(ticket.statut, 'PLANIFIE'))
-      return this.transition(user, id, 'PLANIFIE', { note: message, visibleClient: true });
-    return this.addNote(user, id, { contenu: message, visibleClient: true });
+      return this.transition(user, id, 'PLANIFIE', { note: message, visibleClient: true, visite });
+    return this.addNote(user, id, { contenu: message, visibleClient: true, visite });
+  }
+
+  /** A subcontractor's slot was validated (the visit exists): the ticket and the client follow. */
+  async planifieParMission(user: AuthUser, id: number, debut: Date, fin: Date) {
+    const ticket = await this.findOne(user, id);
+    const visite = creneau(debut, fin);
+    const message = `Intervention prévue le ${visite}.`;
+    if (ticket.statut !== 'PLANIFIE' && SavMachine.can(ticket.statut, 'PLANIFIE'))
+      return this.transition(user, id, 'PLANIFIE', { note: message, visibleClient: true, visite });
+    return this.addNote(user, id, { contenu: message, visibleClient: true, visite });
   }
 
   async replanifierIntervention(user: AuthUser, iid: number, dto: ReplanifierInterventionDto) {
     const i = await this.intervention(user, iid, ['PLANIFIEE']);
-    const technicienId = dto.technicienId ?? i.technicienId ?? undefined;
-    const { debut, fin } = await this.assertCreneau(user, { ...dto, technicienId }, iid);
+    const technicienId =
+      user.role === Role.SOUS_TRAITANT ? user.id : (dto.technicienId ?? i.technicienId ?? undefined);
+    const { debut, fin } = await this.assertCreneau(user, { ...dto, technicienId }, iid, i.ticketId);
     await this.prisma.savIntervention.update({
       where: { id: iid },
       data: {
@@ -336,6 +408,7 @@ export class SavService {
     return this.addNote(user, i.ticketId, {
       contenu: `Intervention du ${creneau(i.debut, i.fin)} reportée au ${creneau(debut, fin)}. Motif : ${dto.motif}`,
       visibleClient: true,
+      visite: `${creneau(debut, fin)} (report)`,
     });
   }
 
@@ -345,6 +418,7 @@ export class SavService {
       where: { id: iid },
       data: { statut: 'EN_COURS', demarreeAt: new Date(), technicienId: i.technicienId ?? user.id },
     });
+    await this.missions.surIntervention(iid, 'DEMARREE');
     const ticket = await this.findOne(user, i.ticketId);
     if (ticket.statut !== 'EN_COURS' && SavMachine.can(ticket.statut, 'EN_COURS'))
       return this.transition(user, i.ticketId, 'EN_COURS');
@@ -366,6 +440,7 @@ export class SavService {
         technicienId: i.technicienId ?? user.id,
       },
     });
+    await this.missions.surIntervention(iid, 'TERMINEE', dto.travaux);
     // The responsable checks the report, then resolves the ticket or plans another visit
     return this.addNote(user, i.ticketId, { contenu: `Intervention réalisée. Travaux : ${dto.travaux}` });
   }
@@ -442,6 +517,7 @@ export class SavService {
     return this.addNote(user, i.ticketId, {
       contenu: `Intervention du ${creneau(i.debut, i.fin)} annulée. Motif : ${dto.motif}`,
       visibleClient: true,
+      visite: `annulée (${creneau(i.debut, i.fin)})`,
     });
   }
 
@@ -463,7 +539,7 @@ export class SavService {
   }
 
   /** Valid slot, valid technician, and no overlap with his other visits (CDC 4.5: conflicts). */
-  private async assertCreneau(user: AuthUser, dto: PlanifierInterventionDto, exclude?: number) {
+  private async assertCreneau(user: AuthUser, dto: PlanifierInterventionDto, exclude?: number, ticketId?: number) {
     const debut = new Date(dto.debut);
     const fin = new Date(dto.fin);
     if (!(fin > debut))
@@ -485,6 +561,8 @@ export class SavService {
         'CRENEAU_OCCUPE',
         `Ce technicien a déjà une intervention le ${creneau(conflit.debut, conflit.fin)} (${conflit.ticket.reference}).`,
       );
+    // CDC 4.5 / 11: absences, and the skill the ticket requires
+    await this.planning.assertDisponibleEtCompetent(dto.technicienId, debut, fin, ticketId);
     return { debut, fin };
   }
 
@@ -502,26 +580,31 @@ export class SavService {
       description: string;
       chantierId?: number;
       categorie?: SavTicketCategorie;
+      clientProduitId?: number;
     },
     photos: UploadedBinary[] = [],
   ) {
     if (photos.length > MAX_PHOTOS_CLIENT) {
       throw new BusinessException('TROP_DE_PHOTOS', `${MAX_PHOTOS_CLIENT} photos au maximum.`);
     }
-    if (!input.chantierId)
-      throw new BusinessException('CHANTIER_REQUIS', 'Choisissez le chantier concerné.');
-    const ok = await this.prisma.chantier.count({
-      where: { id: input.chantierId, companyId, clientId },
-    });
-    if (!ok) throw new BusinessException('LIEN_INVALIDE', 'Ce chantier ne vous concerne pas.');
-    // Étape 2 (26/10): the client can open a ticket only after the works, within the SAV period
-    await this.assertSavPossible(companyId, input.chantierId, false);
+    const route = await this.routage(companyId, clientId, input.clientProduitId);
+    const chantierId = input.chantierId ?? route.chantierId ?? undefined;
+    if (!chantierId && !route.produit)
+      throw new BusinessException('CHANTIER_REQUIS', 'Choisissez le produit ou le chantier concerné.');
+    if (chantierId) {
+      const ok = await this.prisma.chantier.count({ where: { id: chantierId, companyId, clientId } });
+      if (!ok) throw new BusinessException('LIEN_INVALIDE', 'Ce chantier ne vous concerne pas.');
+      // Étape 2 (26/10): the client can open a ticket only after the works, within the SAV period
+      await this.assertSavPossible(companyId, chantierId, false);
+    }
     const ticket = await this.prisma.$transaction(async (tx) => {
       const created = await tx.savTicket.create({
         data: {
           companyId,
           clientId,
-          chantierId: input.chantierId,
+          chantierId: chantierId ?? null,
+          clientProduitId: route.produit?.id ?? null,
+          sousTraitantId: route.sousTraitantId,
           titre: input.titre,
           description: input.description,
           categorie: input.categorie ?? 'AUTRE',
@@ -556,7 +639,9 @@ export class SavService {
       await this.removeTicketWithPhotos(ticket.id);
       throw error;
     }
+    // The subcontractor is told by his own notification (link to his portal)
     this.emit(SavEvents.CREE, ticket);
+    await this.missions.proposerDepuisProduit(ticket.id);
     return ticket;
   }
 
@@ -740,7 +825,7 @@ export class SavService {
   /** Emails the client (if he has an email): status change and/or a reply of the team. Never blocks the action. */
   private async notifyClient(
     ticketId: number,
-    p: { statut?: SavTicketStatut; message?: string | null },
+    p: { statut?: SavTicketStatut; message?: string | null; creation?: boolean; visite?: string },
   ) {
     const t = await this.prisma.savTicket.findUnique({
       where: { id: ticketId },
@@ -748,27 +833,40 @@ export class SavService {
         reference: true,
         titre: true,
         clientId: true,
-        client: { select: { nom: true, prenom: true, email: true, archivedAt: true } },
+        companyId: true,
+        client: { select: { nom: true, prenom: true, email: true, telephone: true, archivedAt: true } },
         company: { select: { nom: true } },
+        sousTraitant: { select: { nom: true } },
       },
     });
-    if (!t?.client.email || t.client.archivedAt) return;
+    if (!t || t.client.archivedAt || (!t.client.email && !t.client.telephone)) return;
     // B5: speak of the client space only if he has a working link to it
     const espaceActif = await this.prisma.clientEspaceLien.count({
       where: { clientId: t.clientId, revokedAt: null, expiresAt: { gt: new Date() } },
     });
-    await this.mail.send(
-      t.client.email,
-      savSuiviClientMail({
-        clientNom: [t.client.prenom, t.client.nom].filter(Boolean).join(' '),
+    const clientNom = [t.client.prenom, t.client.nom].filter(Boolean).join(' ');
+    // CDC 4.9: the client's preferred channel (email / WhatsApp with consent), logged
+    await this.notifier.notifier({
+      clientId: t.clientId,
+      companyId: t.companyId,
+      evenement: p.creation ? 'SAV_CREE' : p.visite ? 'SAV_INTERVENTION' : 'SAV_SUIVI',
+      ticketId,
+      whatsapp: p.creation
+        ? [clientNom, t.reference]
+        : p.visite
+          ? [clientNom, t.reference, p.visite]
+        : [clientNom, t.reference, p.message?.slice(0, 500) || (p.statut ? STATUT_CLIENT[p.statut] ?? p.statut : 'mise à jour')],
+      mail: savSuiviClientMail({
+        clientNom,
         entreprise: t.company.nom,
         reference: t.reference,
         titre: t.titre,
         statut: p.statut,
         message: p.message,
         avecEspaceClient: espaceActif > 0,
+        traitePar: t.sousTraitant?.nom ?? null,
       }),
-    );
+    });
   }
 
   /**
@@ -808,13 +906,70 @@ export class SavService {
             where: { id: dto.chantierId, companyId, clientId: dto.clientId },
           })
         : 1,
+      // A housing unit of the ticket's job site (CDC 4.3)
+      dto.logementId
+        ? this.prisma.logement.count({ where: { id: dto.logementId, companyId, chantierId: dto.chantierId ?? -1 } })
+        : 1,
+      dto.equipementId ? this.prisma.equipement.count({ where: { id: dto.equipementId, companyId } }) : 1,
     ]);
     if (checks.includes(0)) {
       throw new BusinessException(
         'LIEN_INVALIDE',
-        'Le devis, la facture ou le chantier ne correspond pas à ce client.',
+        'Le devis, la facture, le chantier, le logement ou l’équipement ne correspond pas à ce client.',
       );
     }
+  }
+
+  /**
+   * Routing of a claim by its product: made by a subcontractor → the ticket is his (assigned to his
+   * portal account); made by us, or no product → usual flow (the responsable assigns an agent).
+   */
+  private async routage(companyId: number, clientId: number, clientProduitId?: number) {
+    if (!clientProduitId)
+      return { produit: null, sousTraitantId: null, assignedToId: null, chantierId: null };
+    const produit = await this.prisma.clientProduit.findFirst({
+      where: { id: clientProduitId, companyId, clientId },
+      select: {
+        id: true,
+        chantierId: true,
+        sousTraitantId: true,
+        sousTraitant: { select: { utilisateur: { select: { id: true, actif: true } } } },
+      },
+    });
+    if (!produit)
+      throw new BusinessException('LIEN_INVALIDE', 'Ce produit ne concerne pas ce client.');
+    const compte = produit.sousTraitant?.utilisateur;
+    return {
+      produit,
+      sousTraitantId: produit.sousTraitantId,
+      assignedToId: compte?.actif ? compte.id : null,
+      chantierId: produit.chantierId,
+    };
+  }
+
+  /** The company takes back a ticket handled by the subcontractor (then assigns it to an agent). */
+  async reprendre(user: AuthUser, id: number) {
+    const ticket = await this.findOne(user, id);
+    if (!ticket.sousTraitant)
+      throw new BusinessException('PAS_SOUS_TRAITANT', 'Ce ticket est déjà traité en interne.');
+    if (ticket.statut === 'CLOTURE')
+      throw new BusinessException('TICKET_CLOTURE', 'Ce ticket est clôturé.');
+    const parLui = ticket.assignedTo?.id === ticket.sousTraitant.userId;
+    await this.missions.annulerToutes(user, id, 'Ticket repris en interne.');
+    await this.prisma.$transaction([
+      this.prisma.savTicket.update({
+        where: { id },
+        data: { sousTraitantId: null, ...(parLui && { assignedToId: null }) },
+      }),
+      this.prisma.savTicketNote.create({
+        data: {
+          ticketId: id,
+          userId: user.id,
+          contenu: `Ticket repris en interne (était traité par ${ticket.sousTraitant.nom}).`,
+        },
+      }),
+    ]);
+    return this.findOne(user, id);
   }
 
   private async assertAssignee(
@@ -835,6 +990,7 @@ export class SavService {
             Role.CHEF_CHANTIER,
             Role.RESPONSABLE_SAV,
             Role.AGENT_SAV,
+            Role.SOUS_TRAITANT,
           ],
         },
       },
@@ -848,12 +1004,7 @@ export class SavService {
 
   /** Chef de chantier: tickets of his job sites or assigned to him. */
   private scope(user: AuthUser): Prisma.SavTicketWhereInput {
-    return user.role === Role.CHEF_CHANTIER
-      ? {
-          companyId: user.companyId,
-          OR: [{ assignedToId: user.id }, { chantier: { chefChantierId: user.id } }],
-        }
-      : { companyId: user.companyId };
+    return savScope(user);
   }
 
   private emit(

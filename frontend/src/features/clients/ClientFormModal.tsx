@@ -20,6 +20,8 @@ const schema = z.object({
   contactFonction: z.string().trim(),
   email: z.union([z.literal(''), z.string().trim().email('Email invalide')]),
   telephone: zPhone,
+  canalPrefere: z.enum(['EMAIL', 'WHATSAPP', 'EMAIL_WHATSAPP']),
+  consentementWhatsapp: z.boolean(),
   adresseClient: z.string().trim(),
   adresseChantier: z.string().trim(),
   source: z.enum(Object.keys(LEAD_SOURCES) as [LeadSource, ...LeadSource[]]),
@@ -42,6 +44,8 @@ const toForm = (c: Client | undefined, statutInitial: StatutClient): FormInput =
   contactFonction: c?.contactFonction ?? '',
   email: c?.email ?? '',
   telephone: c?.telephone ?? '',
+  canalPrefere: c?.canalPrefere ?? 'EMAIL',
+  consentementWhatsapp: c?.consentementWhatsapp ?? false,
   adresseClient: c?.adresseClient ?? '',
   adresseChantier: c?.adresseChantier ?? '',
   source: c?.source ?? 'AUTRE',
@@ -97,6 +101,8 @@ export function ClientFormModal({
         contactFonction: estPro ? nullIfEmpty(v.contactFonction) : null,
         email: nullIfEmpty(v.email),
         telephone: nullIfEmpty(v.telephone),
+        canalPrefere: v.canalPrefere,
+        consentementWhatsapp: v.consentementWhatsapp,
         adresseClient: nullIfEmpty(v.adresseClient),
         adresseChantier: nullIfEmpty(v.adresseChantier),
         besoin: nullIfEmpty(v.besoin),
@@ -172,6 +178,15 @@ export function ClientFormModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Email" type="email" hint="Nécessaire pour envoyer les devis en ligne" error={errors.email?.message} {...form.register('email')} />
           <Input label="Téléphone" type="tel" error={errors.telephone?.message} {...form.register('telephone')} />
+          <Select
+            label="Canal préféré (suivi SAV)"
+            options={[{ value: 'EMAIL', label: 'Email' }, { value: 'WHATSAPP', label: 'WhatsApp' }, { value: 'EMAIL_WHATSAPP', label: 'Email et WhatsApp' }]}
+            {...form.register('canalPrefere')}
+          />
+          <label className="flex items-center gap-2 self-end pb-3 text-sm">
+            <input type="checkbox" {...form.register('consentementWhatsapp')} />
+            Le client accepte de recevoir des messages WhatsApp
+          </label>
           <Input label={pro ? 'Adresse de facturation' : 'Adresse du client'} {...form.register('adresseClient')} />
           <Input label="Adresse du chantier" hint="Si différente" {...form.register('adresseChantier')} />
         </div>

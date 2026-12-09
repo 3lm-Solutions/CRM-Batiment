@@ -46,6 +46,8 @@ export interface EspaceClient {
   expiresAt: string | null;
   /** true: the office is looking at the client's space (read only) */
   apercu?: boolean;
+  /** His products (a claim names the one with the problem) */
+  produits?: { id: number; chantierId: number | null; prestation: { nom: string }; sousTraitant: { nom: string } | null }[];
   devis: { id: number; reference: string; statut: DevisStatut; versionCourante: number; dateEnvoi: string | null; totalTTC: number }[];
   factures: { id: number; reference: string; typeFacture: FactureType; statut: FactureStatut; dateEmission: string | null; dateEcheance: string | null; montantTTC: number }[];
   chantiers: {
@@ -84,6 +86,9 @@ export interface EspaceClient {
     createdAt: string;
     dateResolution: string | null;
     chantier: { reference: string } | null;
+    /** « Traité par » : the subcontractor who made the product */
+    sousTraitant?: { nom: string } | null;
+    clientProduit?: { prestation: { nom: string } } | null;
     /** the client's messages and the team's replies to him (internal notes are never sent) */
     messages: { id: number; contenu: string; createdAt: string; auteur: 'CLIENT' | 'EQUIPE'; auteurPrenom: string | null }[];
     /** status timeline */
@@ -202,11 +207,12 @@ export function useEspaceSav(token: string) {
   const qc = useQueryClient();
   return useMutation({
     // multipart: the photos travel with the request (C42 of 21/10)
-    mutationFn: async (input: { titre: string; description: string; chantierId?: number; categorie?: SavCategorie; photos: File[] }) => {
+    mutationFn: async (input: { titre: string; description: string; chantierId?: number; clientProduitId?: number; categorie?: SavCategorie; photos: File[] }) => {
       const body = new FormData();
       body.append('titre', input.titre);
       body.append('description', input.description);
       if (input.chantierId) body.append('chantierId', String(input.chantierId));
+      if (input.clientProduitId) body.append('clientProduitId', String(input.clientProduitId));
       if (input.categorie) body.append('categorie', input.categorie);
       input.photos.forEach((p) => body.append('photos', p));
       return (await api.post<{ reference: string; message: string }>(`${base(token)}/sav`, body, { timeout: 180_000 })).data;

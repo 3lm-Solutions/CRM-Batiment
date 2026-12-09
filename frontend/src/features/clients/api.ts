@@ -49,6 +49,8 @@ export interface Client {
   contactFonction: string | null;
   email: string | null;
   telephone: string | null;
+  canalPrefere?: 'EMAIL' | 'WHATSAPP' | 'EMAIL_WHATSAPP';
+  consentementWhatsapp?: boolean;
   adresseClient: string | null;
   adresseChantier: string | null;
   source: LeadSource;
@@ -80,6 +82,8 @@ export interface ClientInput {
   contactFonction: string | null;
   email: string | null;
   telephone: string | null;
+  canalPrefere?: 'EMAIL' | 'WHATSAPP' | 'EMAIL_WHATSAPP';
+  consentementWhatsapp?: boolean;
   adresseClient: string | null;
   adresseChantier: string | null;
   source: LeadSource;

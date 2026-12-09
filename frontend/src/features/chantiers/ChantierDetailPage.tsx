@@ -25,9 +25,12 @@ import {
 } from './api';
 import { ChantierFormModal } from './ChantierFormModal';
 import { DocumentsCard } from './DocumentsCard';
+import { GarantiesCard, ReservesCard } from '../garanties/GarantiesReservesCards';
+import { LogementsCard } from '../logements/LogementsCard';
+import { EquipementsCard } from '../maintenance/EquipementForms';
 import { TacheModal } from './TacheModal';
 
-type Onglet = 'taches' | 'photos' | 'retours';
+type Onglet = 'taches' | 'photos' | 'retours' | 'garanties' | 'logements' | 'equipements';
 
 /** Buttons offered per status (same transitions as the API state machine). */
 const ACTIONS: Record<ChantierStatut, { action: ChantierAction; label: string; variant?: 'primary' | 'outline' | 'success' | 'danger'; bureauOnly?: boolean; cancel?: boolean }[]> = {
@@ -155,7 +158,7 @@ export function ChantierDetailPage() {
   const location = useLocation();
   const ongletUrl = (): Onglet | null => {
     const o = new URLSearchParams(location.search).get('onglet');
-    return o === 'photos' || o === 'retours' ? o : null;
+    return o === 'photos' || o === 'retours' || o === 'garanties' || o === 'logements' || o === 'equipements' ? o : null;
   };
   const [onglet, setOnglet] = useState<Onglet>(() => ongletUrl() ?? 'taches');
   useEffect(() => {
@@ -246,6 +249,9 @@ export function ChantierDetailPage() {
                   return n ? `Retours client (${n})` : 'Retours client';
                 })(),
               },
+              { value: 'garanties', label: 'Garanties et réserves' },
+              { value: 'logements', label: 'Logements' },
+              { value: 'equipements', label: 'Équipements' },
             ]}
           />
           {onglet === 'taches' && (
@@ -256,6 +262,14 @@ export function ChantierDetailPage() {
           )}
           {onglet === 'photos' && <SuiviPhotosCard chantierId={c.id} taches={c.taches} canValidate={canOperate} />}
           {onglet === 'retours' && <RetoursClientCard chantierId={c.id} canRepondre={canOperate} />}
+          {onglet === 'garanties' && (
+            <>
+              <GarantiesCard chantierId={c.id} dateFin={c.dateFin} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />
+              <ReservesCard chantierId={c.id} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'CHEF_CHANTIER', 'RESPONSABLE_SAV', 'AGENT_SAV')} canAdmin={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />
+            </>
+          )}
+          {onglet === 'equipements' && <EquipementsCard chantierId={c.id} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />}
+          {onglet === 'logements' && <LogementsCard chantierId={c.id} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />}
         </div>
         <div className="space-y-6">
           <Card>

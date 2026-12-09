@@ -2,9 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { type AuthUser } from '../../../common';
-import { Prisma, Role } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { joursDeRetard, SAV_TERMINE } from './sav-delais';
+import { savScope } from './sav-scope';
 import { type SavRetardEvent, SavEvents } from './sav.events';
 
 /**
@@ -65,13 +65,7 @@ export class SavRetardsService {
    * and average delay of the late ones. The chef de chantier sees only his own tickets.
    */
   async stats(user: AuthUser, jours = 90, now: Date = new Date()) {
-    const scope: Prisma.SavTicketWhereInput =
-      user.role === Role.CHEF_CHANTIER
-        ? {
-            companyId: user.companyId,
-            OR: [{ assignedToId: user.id }, { chantier: { chefChantierId: user.id } }],
-          }
-        : { companyId: user.companyId };
+    const scope = savScope(user);
     const depuis = new Date(now.getTime() - jours * 86_400_000);
 
     const [enRetard, resolus] = await Promise.all([

@@ -7,7 +7,9 @@ import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, Input, Modal, Select, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { formatDateTime, fullName } from '@/lib/format';
+import { useAuth } from '../auth/auth-context';
 import { useUserOptions } from '../users/api';
+import { useSuggestions } from './planning-api';
 import { INTERVENTION_STATUTS, MAX_PHOTOS_PAR_INTERVENTION, PHASES_PHOTO, PHOTO_TYPES, useAddInterventionPhotos, useInterventionAction, type PhasePhoto, usePlanifierIntervention, type SavIntervention, type SavTicket } from './api';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -32,6 +34,8 @@ export function SavInterventionsCard({ ticket }: { ticket: SavTicket }) {
   const action = useInterventionAction();
   const liste = ticket.interventions ?? [];
   const ferme = ['RESOLU', 'CLOTURE', 'REJETE'].includes(ticket.statut);
+  // CDC 14.3: the subcontractor proposes his slots in the mission; the responsable validates them
+  const st = useAuth().hasRole('SOUS_TRAITANT');
   const onError = (e: unknown) => toast.error(errorMessage(e));
 
   return (
@@ -39,7 +43,7 @@ export function SavInterventionsCard({ ticket }: { ticket: SavTicket }) {
       <CardHeader
         title="Interventions"
         description="Visites du technicien. Le client reçoit la date, les reports et les annulations par email."
-        actions={!ferme && <Button size="sm" icon={<CalendarPlus className="size-4" />} onClick={() => setDialog({ kind: 'planifier' })}>Planifier</Button>}
+        actions={!ferme && !st && <Button size="sm" icon={<CalendarPlus className="size-4" />} onClick={() => setDialog({ kind: 'planifier' })}>Planifier</Button>}
       />
       <ol className="space-y-3 p-5">
         {liste.length === 0 && <li className="text-sm text-slate-500">Aucune intervention planifiée.</li>}
@@ -91,8 +95,8 @@ export function SavInterventionsCard({ ticket }: { ticket: SavTicket }) {
                     </Button>
                   )}
                   <Button size="sm" variant="success" onClick={() => setDialog({ kind: 'terminer', i })}>Terminer (compte rendu)</Button>
-                  {i.statut === 'PLANIFIEE' && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'replanifier', i })}>Reporter</Button>}
-                  <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'annuler', i })}>Annuler</Button>
+                  {i.statut === 'PLANIFIEE' && !st && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'replanifier', i })}>Reporter</Button>}
+                  {!st && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'annuler', i })}>Annuler</Button>}
                 </div>
               )}
             </li>
@@ -110,7 +114,9 @@ export function SavInterventionsCard({ ticket }: { ticket: SavTicket }) {
 }
 
 function CreneauModal({ ticket, intervention, onClose }: { ticket: SavTicket; intervention?: SavIntervention; onClose: () => void }) {
-  const staff = useUserOptions(['ADMIN', 'TECHNICO', 'ASSISTANTE', 'CHEF_CHANTIER', 'RESPONSABLE_SAV', 'AGENT_SAV'], true);
+  // The subcontractor is his own technician (the API sets it): no staff list for him
+  const sousTraitant = useAuth().hasRole('SOUS_TRAITANT');
+  const staff = useUserOptions(['ADMIN', 'TECHNICO', 'ASSISTANTE', 'CHEF_CHANTIER', 'RESPONSABLE_SAV', 'AGENT_SAV'], !sousTraitant);
   const planifier = usePlanifierIntervention(ticket.id);
   const action = useInterventionAction();
   const depart = intervention ? new Date(intervention.debut) : new Date(Date.now() + 86_400_000);
@@ -121,6 +127,9 @@ function CreneauModal({ ticket, intervention, onClose }: { ticket: SavTicket; in
   const [consignes, setConsignes] = useState(intervention?.consignes ?? '');
   const [motif, setMotif] = useState('');
   const pending = planifier.isPending || action.isPending;
+  const sDebut = date && de ? new Date(`${date}T${de}`).toISOString() : null;
+  const sFin = date && a ? new Date(`${date}T${a}`).toISOString() : null;
+  const sugg = useSuggestions(ticket.id, sDebut, sFin, !sousTraitant);
 
   const submit = () => {
     const body = {
@@ -147,12 +156,29 @@ function CreneauModal({ ticket, intervention, onClose }: { ticket: SavTicket; in
       }
     >
       <div className="space-y-4">
-        <Select label="Technicien" placeholder="À désigner plus tard" options={(staff.data ?? []).map((u) => ({ value: u.id, label: fullName(u) }))} value={technicienId} onChange={(e) => setTechnicienId(e.target.value)} />
+        {!sousTraitant && <Select label="Technicien" placeholder="À désigner plus tard" options={(staff.data ?? []).map((u) => ({ value: u.id, label: fullName(u) }))} value={technicienId} onChange={(e) => setTechnicienId(e.target.value)} />}
         <div className="grid gap-4 sm:grid-cols-3">
           <Input label="Date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
           <Input label="De" type="time" required value={de} onChange={(e) => setDe(e.target.value)} />
           <Input label="À" type="time" required value={a} onChange={(e) => setA(e.target.value)} />
         </div>
+        {!sousTraitant && sugg.data && (
+          <div className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
+            <p className="mb-2 font-semibold">
+              Suggestions{sugg.data.competenceRequise && ` · compétence « ${sugg.data.competenceRequise} »`}{sugg.data.departement && ` · dépt ${sugg.data.departement}`}
+            </p>
+            <ul className="space-y-1">
+              {sugg.data.suggestions.slice(0, 5).map((s) => (
+                <li key={s.id} className="flex items-center gap-2">
+                  <button type="button" disabled={!s.eligible} onClick={() => setTechnicienId(String(s.id))}
+                    className={`font-medium ${s.eligible ? 'text-blue-600 hover:underline' : 'text-slate-400 line-through'}`}>{s.nom}</button>
+                  <span className="text-xs text-slate-500">{s.raisons.join(' · ')}</span>
+                  {String(s.id) === technicienId && <Badge tone="green">choisi</Badge>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <Textarea label="Consignes" rows={2} placeholder="Code d’accès, matériel à prévoir…" value={consignes} onChange={(e) => setConsignes(e.target.value)} />
         {intervention && <Textarea label="Motif du report" required rows={2} hint="Envoyé au client avec la nouvelle date" value={motif} onChange={(e) => setMotif(e.target.value)} />}
       </div>

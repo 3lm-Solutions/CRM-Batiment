@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -103,6 +104,16 @@ export class CreateClientDto {
   @TrimOrNull()
   @IsPhone()
   telephone?: string | null;
+
+  @ApiPropertyOptional({ enum: ['EMAIL', 'WHATSAPP', 'EMAIL_WHATSAPP'], description: 'Canal préféré pour le suivi SAV (CDC 4.9)' })
+  @IsOptional()
+  @IsIn(['EMAIL', 'WHATSAPP', 'EMAIL_WHATSAPP'])
+  canalPrefere?: string;
+
+  @ApiPropertyOptional({ description: 'Consentement explicite du client aux messages WhatsApp' })
+  @IsOptional()
+  @IsBoolean()
+  consentementWhatsapp?: boolean;
 
   @ApiPropertyOptional({ example: 'claire.martin@mail.fr' })
   @IsOptional()

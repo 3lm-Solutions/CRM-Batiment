@@ -2,6 +2,8 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../config/env.validation';
 import { MailService } from './mail.service';
+import { WhatsappService } from './whatsapp.service';
+import { ClientNotifierService } from './client-notifier.service';
 import {
   ConsoleMailTransport,
   MAIL_TRANSPORT,
@@ -13,6 +15,8 @@ import {
 @Module({
   providers: [
     MailService,
+    WhatsappService,
+    ClientNotifierService,
     {
       provide: MAIL_TRANSPORT,
       inject: [ConfigService],
@@ -46,6 +50,6 @@ import {
       },
     },
   ],
-  exports: [MailService],
+  exports: [MailService, WhatsappService, ClientNotifierService],
 })
 export class MailModule {}

@@ -196,7 +196,7 @@ export class EspaceClientService {
 
   private async buildView(lien: ResolvedEspace & { expiresAt: Date | null }) {
     const { companyId, clientId } = lien;
-    const [company, client, devis, factures, chantiers, tickets, photos, retours] =
+    const [company, client, devis, factures, chantiers, tickets, photos, retours, produits] =
       await Promise.all([
         this.prisma.company.findUniqueOrThrow({
           where: { id: companyId },
@@ -285,6 +285,9 @@ export class EspaceClientService {
             createdAt: true,
             dateResolution: true,
             chantier: { select: { reference: true } },
+            // « Traité par » : the subcontractor who made the product
+            sousTraitant: { select: { nom: true } },
+            clientProduit: { select: { prestation: { select: { nom: true } } } },
             // The client's own messages and the team's REPLIES to him; internal notes stay internal
             notes: {
               where: { OR: [{ userId: null }, { visibleClient: true }] },
@@ -330,6 +333,17 @@ export class EspaceClientService {
           },
         }),
         this.retours.pourClient(companyId, clientId),
+        // His products: the claim names the one with the problem (routed to its producer)
+        this.prisma.clientProduit.findMany({
+          where: { clientId, companyId },
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            chantierId: true,
+            prestation: { select: { nom: true } },
+            sousTraitant: { select: { nom: true } },
+          },
+        }),
       ]);
     const { savDureeMois, ...entreprise } = company;
     return {
@@ -338,6 +352,7 @@ export class EspaceClientService {
       expiresAt: lien.expiresAt,
       devis,
       factures,
+      produits,
       chantiers: chantiers.map(({ updatedAt, ...c }) => {
         // Étape 2 (26/10): the SAV opens at the end of the works, for the company's period
         const e = eligibiliteSav({ statut: c.statut, dateFin: c.dateFin, updatedAt }, savDureeMois);

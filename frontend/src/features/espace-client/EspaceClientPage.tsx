@@ -291,6 +291,8 @@ function SavSection({ token, source, data }: { token: string | null; source: Esp
   const [titre, setTitre] = useState('');
   const [description, setDescription] = useState('');
   const [chantierId, setChantierId] = useState('');
+  const [produitId, setProduitId] = useState('');
+  const produits = data.produits ?? [];
   const [categorie, setCategorie] = useState<SavCategorie>('DEFAUT_TRAVAUX');
   const [photos, setPhotos] = useState<File[]>([]);
   const [done, setDone] = useState<string | null>(null);
@@ -304,7 +306,7 @@ function SavSection({ token, source, data }: { token: string | null; source: Esp
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      {!readOnly && eligibles.length === 0 && (
+      {!readOnly && eligibles.length === 0 && produits.length === 0 && (
       <Card>
         <CardHeader title="Service après-vente" />
         <div className="space-y-3 p-5 text-sm">
@@ -321,17 +323,30 @@ function SavSection({ token, source, data }: { token: string | null; source: Esp
         </div>
       </Card>
       )}
-      {!readOnly && eligibles.length > 0 && (
+      {!readOnly && (eligibles.length > 0 || produits.length > 0) && (
       <Card>
         <CardHeader title="Signaler un problème" description="Après travaux : défaut, malfaçon, question… Nous vous recontactons." />
         <div className="space-y-4 p-5">
           {done && <p role="status" className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900"><CheckCircle2 className="size-5 shrink-0" /> {done}</p>}
           <Input label="Objet" required value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Ex. : le joint de la douche fuit" />
+          {produits.length > 0 && (
+            <Select
+              label="Produit concerné"
+              placeholder="Choisir…"
+              options={produits.map((p) => ({ value: p.id, label: p.sousTraitant ? `${p.prestation.nom} (${p.sousTraitant.nom})` : p.prestation.nom }))}
+              value={produitId}
+              onChange={(e) => {
+                setProduitId(e.target.value);
+                const p = produits.find((x) => String(x.id) === e.target.value);
+                if (p?.chantierId && eligibles.some((c) => c.id === p.chantierId)) setChantierId(String(p.chantierId));
+              }}
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
               label="Chantier"
-              required
-              placeholder="Choisir…"
+              required={!produitId}
+              placeholder={produitId ? 'Aucun' : 'Choisir…'}
               options={eligibles.map((c) => ({ value: c.id, label: `${c.reference} · ${c.adresse}${c.sav?.jusquau ? ` (SAV jusqu’au ${formatDate(c.sav.jusquau)})` : ''}` }))}
               value={chantierId}
               onChange={(e) => setChantierId(e.target.value)}
@@ -343,12 +358,12 @@ function SavSection({ token, source, data }: { token: string | null; source: Esp
           {ouvrir.isError && <p role="alert" className="text-sm text-red-600">{errorMessage(ouvrir.error)}</p>}
           <Button
             icon={<Send className="size-4" />}
-            disabled={!titre.trim() || !description.trim() || !chantierId}
+            disabled={!titre.trim() || !description.trim() || (!chantierId && !produitId)}
             loading={ouvrir.isPending}
             onClick={() =>
               ouvrir.mutate(
-                { titre: titre.trim(), description: description.trim(), chantierId: Number(chantierId), categorie, photos },
-                { onSuccess: (r) => { setDone(r.message); setTitre(''); setDescription(''); setPhotos([]); } },
+                { titre: titre.trim(), description: description.trim(), chantierId: chantierId ? Number(chantierId) : undefined, clientProduitId: produitId ? Number(produitId) : undefined, categorie, photos },
+                { onSuccess: (r) => { setDone(r.message); setTitre(''); setDescription(''); setPhotos([]); setProduitId(''); } },
               )
             }
           >
@@ -368,7 +383,8 @@ function SavSection({ token, source, data }: { token: string | null; source: Esp
                 <span><span className="font-medium">{t.reference}</span> · {t.titre}</span>
                 <StatusBadge kind="sav" value={t.statut} />
               </div>
-              <p className="text-xs text-slate-500">Ouverte le {formatDate(t.createdAt)}{t.chantier && ` · ${t.chantier.reference}`}{t.dateResolution && ` · résolue le ${formatDate(t.dateResolution)}`}</p>
+              <p className="text-xs text-slate-500">Ouverte le {formatDate(t.createdAt)}{t.chantier && ` · ${t.chantier.reference}`}{t.clientProduit && ` · ${t.clientProduit.prestation.nom}`}{t.dateResolution && ` · résolue le ${formatDate(t.dateResolution)}`}</p>
+              {t.sousTraitant && <p className="text-xs">Traité par : <span className="font-medium">{t.sousTraitant.nom}</span></p>}
               <SavTicketSuivi t={t} source={source} />
               {!readOnly && t.statut !== 'CLOTURE' && (
                 <div className="flex gap-2">

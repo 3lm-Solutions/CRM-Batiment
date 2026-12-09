@@ -4,6 +4,13 @@ import { SavController } from './sav.controller';
 import { SavService } from './sav.service';
 import { SavEnquetesService } from './sav-enquetes.service';
 import { SavRetardsService } from './sav-retards.service';
+import { SavDashboardService } from './sav-dashboard.service';
+import { SavExportService } from './sav-export.service';
+import { SavMissionsService } from './sav-missions.service';
+import { SavMissionsController } from './sav-missions.controller';
+import { SavPlanningService } from './sav-planning.service';
+import { SavPlanningController } from './sav-planning.controller';
+import { SavIndicateursController, SavIndicateursService } from './sav-indicateurs.service';
 import { PublicSavEnqueteController } from './public-sav-enquete.controller';
 
 /**
@@ -12,8 +19,8 @@ import { PublicSavEnqueteController } from './public-sav-enquete.controller';
  */
 @Module({
   imports: [UploadMulterModule],
-  controllers: [SavController, PublicSavEnqueteController],
-  providers: [SavService, SavEnquetesService, SavRetardsService],
-  exports: [SavService],
+  controllers: [SavController, SavMissionsController, SavPlanningController, SavIndicateursController, PublicSavEnqueteController],
+  providers: [SavService, SavEnquetesService, SavRetardsService, SavDashboardService, SavExportService, SavMissionsService, SavPlanningService, SavIndicateursService],
+  exports: [SavService, SavMissionsService],
 })
 export class SavModule {}

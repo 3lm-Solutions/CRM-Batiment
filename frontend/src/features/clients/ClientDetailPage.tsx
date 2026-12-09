@@ -10,6 +10,7 @@ import { EspaceClientCard } from '../espace-client/EspaceClientCard';
 import { useCreateDevis } from '../devis/api';
 import { formatSiret, LEAD_SOURCES, STATUT_CLIENT_TONE, STATUTS_CLIENT, TYPES_CLIENT, useClient, useChangerStatutClient, useClientAction } from './api';
 import { ClientFormModal } from './ClientFormModal';
+import { ClientProduitsCard } from './ClientProduitsCard';
 
 export function ClientDetailPage() {
   const id = Number(useParams().id);
@@ -128,6 +129,7 @@ export function ClientDetailPage() {
             {c.notes && <div><dt className="text-slate-500">Notes internes</dt><dd className="whitespace-pre-line">{c.notes}</dd></div>}
           </dl>
         </Card>
+        {!isChef && <ClientProduitsCard clientId={c.id} chantiers={c.chantiers} canWrite={canWrite && !c.archivedAt} />}
         {canWrite && !c.archivedAt && <EspaceClientCard clientId={c.id} hasEmail={!!c.email} />}
         </div>
 

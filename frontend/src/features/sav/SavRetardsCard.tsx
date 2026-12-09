@@ -1,7 +1,7 @@
 import { AlarmClock } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CardHeader, ErrorState, Select, StatusBadge } from '@/components/ui';
+import { Card, CardHeader, ErrorState, Select, StatusBadge } from '@/components/ui';
 import { formatDate, fullName } from '@/lib/format';
 import { useSavRetards } from './api';
 
@@ -12,7 +12,7 @@ const PERIODES = [
 ];
 
 /** Due dates and delays, at the top of the SAV list. */
-export function SavRetardsCard({ onVoirTout }: { onVoirTout: () => void }) {
+export function SavRetardsCard() {
   const [jours, setJours] = useState(90);
   const stats = useSavRetards(jours);
   const s = stats.data;
@@ -50,7 +50,7 @@ export function SavRetardsCard({ onVoirTout }: { onVoirTout: () => void }) {
           <div className="md:col-span-2">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs text-slate-500">Les plus en retard</p>
-              {s.enRetard > 0 && <Button size="sm" variant="ghost" onClick={onVoirTout}>Voir les {s.enRetard}</Button>}
+              {s.enRetard > 0 && <Link to="/sav?onglet=late" className="text-sm font-medium text-brand-700 hover:underline dark:text-blue-300">Voir les {s.enRetard}</Link>}
             </div>
             {s.tickets.length === 0 ? (
               <p className="text-sm text-slate-500">Aucun ticket en retard.</p>

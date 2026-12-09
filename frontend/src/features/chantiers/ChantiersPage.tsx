@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, DataTable, ErrorState, PageHeader, Pagination, Progress, SearchInput, StatusBadge, Tabs } from '@/components/ui';
@@ -6,6 +6,7 @@ import { formatDate, fullName } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useChantiers, type ChantierListItem, type ChantiersQuery, type ChantierStatut } from './api';
 import { ChantierFormModal } from './ChantierFormModal';
+import { ChantiersImportModal } from './ChantiersImportModal';
 
 const TABS: { value: string; label: string; statuts?: ChantierStatut[] }[] = [
   { value: 'active', label: 'En cours', statuts: ['PLANIFIE', 'EN_COURS', 'SUSPENDU'] },
@@ -27,6 +28,7 @@ export function ChantiersPage() {
   const [tab, setTab] = useState('active');
   const [query, setQuery] = useState<ChantiersQuery>({ page: 1, search: '', statuts: TABS[0].statuts });
   const chantiers = useChantiers(query);
+  const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
 
   return (
@@ -34,7 +36,7 @@ export function ChantiersPage() {
       <PageHeader
         title={isChef ? 'Mes chantiers' : 'Chantiers'}
         description={isChef ? 'Les chantiers qui vous sont affectés : planning, tâches et avancement' : 'Planning, tâches et avancement des travaux'}
-        actions={canCreate && <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nouveau chantier</Button>}
+        actions={canCreate && <div className="flex gap-2"><Button variant="outline" icon={<Upload className="size-4" />} onClick={() => setImporting(true)}>Importer CSV</Button><Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nouveau chantier</Button></div>}
       />
       <Tabs
         value={tab}
@@ -93,6 +95,7 @@ export function ChantiersPage() {
         )}
         <Pagination meta={chantiers.data?.meta} onPage={(page) => setQuery((q) => ({ ...q, page }))} />
       </Card>
+      {importing && <ChantiersImportModal onClose={() => setImporting(false)} />}
       <ChantierFormModal open={creating} onClose={() => setCreating(false)} onSaved={(c) => navigate(`/chantiers/${c.id}`)} />
     </>
   );

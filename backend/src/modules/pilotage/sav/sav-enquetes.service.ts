@@ -1,3 +1,4 @@
+import { ClientNotifierService } from '../../core/mail/client-notifier.service';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
@@ -35,6 +36,7 @@ export class SavEnquetesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly notifier: ClientNotifierService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -48,12 +50,13 @@ export class SavEnquetesService {
           reference: true,
           titre: true,
           enquete: { select: { id: true } },
-          client: { select: { nom: true, prenom: true, email: true, archivedAt: true } },
+          clientId: true,
+          client: { select: { nom: true, prenom: true, email: true, telephone: true, archivedAt: true } },
           company: { select: { nom: true } },
         },
       });
       // One survey per ticket: a ticket reopened then closed again is not surveyed twice
-      if (!t || t.enquete || !t.client.email || t.client.archivedAt) return;
+      if (!t || t.enquete || (!t.client.email && !t.client.telephone) || t.client.archivedAt) return;
 
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(Date.now() + ENQUETE_VALIDITE_JOURS * 86_400_000);
@@ -61,17 +64,22 @@ export class SavEnquetesService {
         data: { companyId: t.companyId, ticketId, tokenHash: sha256(token), expiresAt },
       });
       const base = this.config.get('APP_URL', { infer: true }).replace(/\/$/, '');
-      await this.mail.send(
-        t.client.email,
-        savEnqueteMail({
+      const url = `${base}/sav/enquete/${token}`;
+      await this.notifier.notifier({
+        clientId: t.clientId,
+        companyId: t.companyId,
+        evenement: 'SAV_ENQUETE',
+        ticketId,
+        whatsapp: [[t.client.prenom, t.client.nom].filter(Boolean).join(' '), t.reference, url],
+        mail: savEnqueteMail({
           clientNom: [t.client.prenom, t.client.nom].filter(Boolean).join(' '),
           entreprise: t.company.nom,
           reference: t.reference,
           titre: t.titre,
-          url: `${base}/sav/enquete/${token}`,
+          url,
           expiresAt,
         }),
-      );
+      });
     } catch (error) {
       this.logger.error(
         `Enquête de satisfaction non envoyée (ticket #${ticketId})`,
