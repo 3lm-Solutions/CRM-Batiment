@@ -15,6 +15,7 @@ export const ReferencePrefix = {
   DEPENSE: 'DEP',
   /** Mobile (lot B): delegated installation */
   INSTALLATION: 'INS',
+  MAINTENANCE: 'MNT',
 } as const;
 export type ReferencePrefix = (typeof ReferencePrefix)[keyof typeof ReferencePrefix];
 

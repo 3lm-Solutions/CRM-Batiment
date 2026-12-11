@@ -32,6 +32,9 @@ export function espaceClientMail(p: {
 
 const SAV_STATUT_CLIENT: Record<string, string> = {
   OUVERT: 'enregistrée',
+  A_QUALIFIER: 'enregistrée, en cours d’examen',
+  PLANIFIE: 'planifiée : une intervention est prévue',
+  REJETE: 'non retenue',
   EN_COURS: 'en cours de traitement',
   EN_ATTENTE_CLIENT: 'en attente de votre réponse',
   RESOLU: 'résolue',
@@ -52,6 +55,8 @@ export function savSuiviClientMail(p: {
   message?: string | null;
   /** false: the client never received (or no longer has) a client-space link */
   avecEspaceClient?: boolean;
+  /** Subcontractor that handles the ticket (the producer of the product) */
+  traitePar?: string | null;
 }): RenderedMail {
   const suite =
     p.avecEspaceClient === false
@@ -66,6 +71,7 @@ export function savSuiviClientMail(p: {
     `<p>Bonjour ${escapeHtml(p.clientNom)},</p>
      <p>Votre demande <strong>${escapeHtml(p.reference)}</strong> — « ${escapeHtml(p.titre)} »
         ${etat ? `est désormais <strong>${escapeHtml(etat)}</strong>.` : 'a reçu une réponse.'}</p>
+     ${p.traitePar ? `<p>Traité par : <strong>${escapeHtml(p.traitePar)}</strong></p>` : ''}
      ${p.message ? `<blockquote style="margin:16px 0;padding:12px 16px;background:#f3f4f6;border-left:3px solid #1f3a5f;white-space:pre-line;">${escapeHtml(p.message)}</blockquote>` : ''}
      <p>${escapeHtml(suite)}</p>`,
   );
@@ -73,6 +79,7 @@ export function savSuiviClientMail(p: {
     `Bonjour ${p.clientNom},`,
     '',
     `Votre demande ${p.reference} — « ${p.titre} » ${etat ? `est désormais ${etat}.` : 'a reçu une réponse.'}`,
+    ...(p.traitePar ? [`Traité par : ${p.traitePar}`] : []),
     ...(p.message ? ['', p.message] : []),
     '',
     suite,
@@ -146,6 +153,97 @@ export function alerteClientChefMail(p: {
     p.message,
     '',
     `Voir et répondre : ${p.url}`,
+  ].join('\n');
+  return { subject, html, text };
+}
+
+/** Satisfaction survey sent when an after-sales ticket is closed: one click on a star opens the page. */
+export function savEnqueteMail(p: {
+  clientNom: string;
+  entreprise: string;
+  reference: string;
+  titre: string;
+  url: string;
+  expiresAt: Date;
+}): RenderedMail {
+  const subject = `Votre avis sur notre intervention — ${p.reference}`;
+  const stars = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<a href="${escapeHtml(`${p.url}?note=${n}`)}" style="font-size:30px;color:#f59e0b;text-decoration:none;padding:0 4px;" title="${n} / 5">★</a>`,
+    )
+    .join('');
+  const html = layout(
+    'Votre avis compte',
+    `<p>Bonjour ${escapeHtml(p.clientNom)},</p>
+     <p>Votre demande <strong>${escapeHtml(p.reference)}</strong> (${escapeHtml(p.titre)}) est maintenant clôturée.
+        Êtes-vous satisfait de la prise en charge par ${escapeHtml(p.entreprise)} ?</p>
+     <p style="margin:20px 0;">${stars}</p>
+     ${button(p.url, 'Donner mon avis')}
+     <p style="font-size:13px;color:#6b7280;">Cela prend moins d'une minute. Lien personnel, valable jusqu'au ${escapeHtml(formatDate(p.expiresAt))}.</p>`,
+  );
+  const text = [
+    `Bonjour ${p.clientNom},`,
+    '',
+    `Votre demande ${p.reference} (${p.titre}) est clôturée.`,
+    `Donnez-nous votre avis (note de 1 à 5) : ${p.url}`,
+    `Lien valable jusqu'au ${formatDate(p.expiresAt)}.`,
+  ].join('\n');
+  return { subject, html, text };
+}
+
+/** A claim about a product made by a subcontractor: the ticket is sent to him. */
+export function savSousTraitantMail(p: {
+  sousTraitantNom: string;
+  entreprise: string;
+  reference: string;
+  titre: string;
+  produit: string;
+  clientNom: string;
+  avecPortail: boolean;
+}): RenderedMail {
+  const suite = p.avecPortail
+    ? 'Retrouvez le ticket dans votre portail sous-traitant, rubrique SAV, pour le prendre en charge.'
+    : `${p.entreprise} vous contactera pour organiser l’intervention.`;
+  const subject = `Nouveau ticket SAV ${p.reference} — ${p.produit}`;
+  const html = layout(
+    'Nouveau ticket SAV',
+    `<p>Bonjour ${escapeHtml(p.sousTraitantNom)},</p>
+     <p>Le client <strong>${escapeHtml(p.clientNom)}</strong> signale un problème sur un produit que vous avez réalisé
+        (<strong>${escapeHtml(p.produit)}</strong>) : « ${escapeHtml(p.titre)} » — ticket <strong>${escapeHtml(p.reference)}</strong>.</p>
+     <p>${escapeHtml(suite)}</p>`,
+  );
+  const text = [
+    `Bonjour ${p.sousTraitantNom},`,
+    '',
+    `Le client ${p.clientNom} signale un problème sur ${p.produit} : « ${p.titre} » — ticket ${p.reference}.`,
+    '',
+    suite,
+  ].join('\n');
+  return { subject, html, text };
+}
+
+/** CDC SAV 15: reminder to the client of a planned maintenance visit (also sent on WhatsApp). */
+export function maintenanceRappelClientMail(p: {
+  clientNom: string;
+  entreprise: string;
+  equipement: string;
+  adresse: string;
+  date: string;
+}): RenderedMail {
+  const subject = `Visite d’entretien prévue le ${p.date}`;
+  const html = layout(
+    'Visite d’entretien',
+    `<p>Bonjour ${escapeHtml(p.clientNom)},</p>
+     <p>Nous vous rappelons la visite d’entretien de votre équipement <strong>${escapeHtml(p.equipement)}</strong>
+        prévue le <strong>${escapeHtml(p.date)}</strong> (${escapeHtml(p.adresse)}).</p>
+     <p>Merci de permettre l’accès au technicien. Pour changer de date, contactez ${escapeHtml(p.entreprise)}.</p>`,
+  );
+  const text = [
+    `Bonjour ${p.clientNom},`,
+    '',
+    `Nous vous rappelons la visite d’entretien de votre équipement ${p.equipement} prévue le ${p.date} (${p.adresse}).`,
+    `Merci de permettre l’accès au technicien. Pour changer de date, contactez ${p.entreprise}.`,
   ].join('\n');
   return { subject, html, text };
 }

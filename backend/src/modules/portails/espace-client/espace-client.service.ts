@@ -1,4 +1,5 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 import { type AuthUser, BusinessException } from '../../../common';
@@ -18,6 +19,10 @@ import { eligibiliteSav } from '../../pilotage/sav/sav-rules';
 import { CHANTIERS_RETOURS } from '../../pilotage/retours-client/retours-rules';
 import { completerQrFacture, FACTURE_CLIENT_SELECT } from '../../finance/factures/facture.views';
 import { CreateSavClientDto } from './espace-client.dto';
+import {
+  type ClientCreeEvent,
+  ClientEvents,
+} from '../../referentiel/clients/clients.events';
 
 const VALIDITY_DAYS = 90;
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -56,7 +61,27 @@ export class EspaceClientService {
   // ── office side ─────────────────────────────────────────────────────────
 
   /** New link emailed to the client; previous links stop working. */
-  async envoyerLien(user: AuthUser, clientId: number) {
+  private readonly logger = new Logger(EspaceClientService.name);
+
+  /**
+   * A new client gets his online space automatically: the link is created and emailed to him.
+   * Without an email nothing is done (the office can still open it later from the client page).
+   */
+  @OnEvent(ClientEvents.CREE)
+  async ouvrirEspaceNouveauClient(e: ClientCreeEvent) {
+    try {
+      const client = await this.prisma.client.findFirst({
+        where: { id: e.clientId, companyId: e.companyId },
+        select: { email: true, archivedAt: true },
+      });
+      if (!client?.email || client.archivedAt) return;
+      await this.envoyerLien({ id: e.userId, companyId: e.companyId }, e.clientId);
+    } catch (error) {
+      this.logger.warn(`Espace client du client #${e.clientId} non ouvert : ${String(error)}`);
+    }
+  }
+
+  async envoyerLien(user: Pick<AuthUser, 'id' | 'companyId'>, clientId: number) {
     const client = await this.prisma.client.findFirst({
       where: { id: clientId, companyId: user.companyId },
       select: {
@@ -180,7 +205,7 @@ export class EspaceClientService {
 
   private async buildView(lien: ResolvedEspace & { expiresAt: Date | null }) {
     const { companyId, clientId } = lien;
-    const [company, client, devis, factures, chantiers, tickets, photos, retours] =
+    const [company, client, devis, factures, chantiers, tickets, photos, retours, produits] =
       await Promise.all([
         this.prisma.company.findUniqueOrThrow({
           where: { id: companyId },
@@ -269,6 +294,9 @@ export class EspaceClientService {
             createdAt: true,
             dateResolution: true,
             chantier: { select: { reference: true } },
+            // « Traité par » : the subcontractor who made the product
+            sousTraitant: { select: { nom: true } },
+            clientProduit: { select: { prestation: { select: { nom: true } } } },
             // The client's own messages and the team's REPLIES to him; internal notes stay internal
             notes: {
               where: { OR: [{ userId: null }, { visibleClient: true }] },
@@ -314,6 +342,17 @@ export class EspaceClientService {
           },
         }),
         this.retours.pourClient(companyId, clientId),
+        // His products: the claim names the one with the problem (routed to its producer)
+        this.prisma.clientProduit.findMany({
+          where: { clientId, companyId },
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            chantierId: true,
+            prestation: { select: { nom: true } },
+            sousTraitant: { select: { nom: true } },
+          },
+        }),
       ]);
     const { savDureeMois, ...entreprise } = company;
     return {
@@ -322,6 +361,7 @@ export class EspaceClientService {
       expiresAt: lien.expiresAt,
       devis,
       factures,
+      produits,
       chantiers: chantiers.map(({ updatedAt, ...c }) => {
         // Étape 2 (26/10): the SAV opens at the end of the works, for the company's period
         const e = eligibiliteSav({ statut: c.statut, dateFin: c.dateFin, updatedAt }, savDureeMois);

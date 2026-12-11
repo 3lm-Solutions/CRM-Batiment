@@ -14,6 +14,13 @@ export interface UploadedBinary {
 export const MAX_PHOTOS_PER_RAPPORT = 10;
 
 /**
+ * Most files multer accepts in ONE request, for every upload route: the largest per-route maximum
+ * (12 photos of an SAV visit or of a maintenance order). Each route keeps its own, smaller or equal,
+ * maximum in its FilesInterceptor (10 per report, 5 for a client…).
+ */
+export const MAX_FICHIERS_PAR_ENVOI = 12;
+
+/**
  * Multer for every module with an upload route: files stay in memory (they are small and
  * written once by StorageService after their type is checked), size capped by UPLOAD_MAX_MB.
  * A bigger file is rejected by multer with 413 before reaching our code.
@@ -24,7 +31,7 @@ export const UploadMulterModule = MulterModule.registerAsync({
     // No `storage` / `dest`: multer keeps the file in memory (`buffer`)
     limits: {
       fileSize: config.get('UPLOAD_MAX_MB', { infer: true }) * 1024 * 1024,
-      files: MAX_PHOTOS_PER_RAPPORT,
+      files: MAX_FICHIERS_PAR_ENVOI,
       fields: 20,
     },
   }),

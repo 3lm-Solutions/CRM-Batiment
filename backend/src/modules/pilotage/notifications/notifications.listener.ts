@@ -1,3 +1,4 @@
+import { MaintenanceEvents, type MaintenanceEvent } from '../maintenance/maintenance.service';
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Role } from '../../../generated/prisma/client';
@@ -15,7 +16,18 @@ import {
   type RapportEvent,
   type TacheAvanceeEvent,
 } from '../../portails/portails.events';
-import { type SavEvent, SavEvents } from '../sav/sav.events';
+import {
+  type MissionEvent,
+  type SavEvent,
+  SavEvents,
+  type SavRetardEvent,
+  type SavSousTraitantEvent,
+} from '../sav/sav.events';
+import {
+  type GarantieExpireEvent,
+  GarantieEvents,
+  type ReserveRetardEvent,
+} from '../garanties/garanties.events';
 import {
   type ProspectTerrainCreeEvent,
   ProspectTerrainEvents,
@@ -35,6 +47,16 @@ import {
   type InstallationEvent,
 } from '../../execution/installations/installations.events';
 import { NotificationsService } from './notifications.service';
+
+const jour = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
+const TYPES_GARANTIE: Record<string, string> = {
+  PARFAIT_ACHEVEMENT: 'parfait achèvement',
+  BIENNALE: 'biennale',
+  DECENNALE: 'décennale',
+  CONSTRUCTEUR: 'constructeur',
+  CONTRAT: 'contractuelle',
+  AUTRE: 'autre',
+};
 
 /** Who is told what. Every rule of "who gets notified" lives in this one file. */
 @Injectable()
@@ -160,7 +182,7 @@ export class NotificationsListener {
   async savCree(e: SavEvent) {
     await this.notifications.notifyRoles(
       e.companyId,
-      [Role.ADMIN],
+      [Role.ADMIN, Role.RESPONSABLE_SAV],
       {
         type: 'SAV_CREE',
         niveau: e.priorite === 'URGENTE' ? 'ALERTE' : 'INFO',
@@ -169,6 +191,115 @@ export class NotificationsListener {
         lien: `/sav/${e.ticketId}`,
       },
       [e.assignedToId],
+    );
+  }
+
+  /** Ticket about a subcontractor's product: to him, copy to admin + responsable SAV (alert without portal). */
+  @OnEvent(SavEvents.SOUS_TRAITANT)
+  async savSousTraitant(e: SavSousTraitantEvent) {
+    if (e.sousTraitantUserId)
+      await this.notifications.notifyUsers(e.companyId, [e.sousTraitantUserId], {
+        type: 'SAV_ASSIGNE',
+        titre: `Nouveau ticket SAV ${e.reference}`,
+        message: e.titre,
+        lien: `/portail/sav/${e.ticketId}`,
+      });
+    await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.RESPONSABLE_SAV], {
+      type: 'SAV_CREE',
+      niveau: e.sousTraitantUserId ? 'INFO' : 'ALERTE',
+      titre: e.sousTraitantUserId
+        ? `Ticket SAV ${e.reference} confié à ${e.sousTraitantNom}`
+        : `Ticket SAV ${e.reference} : ${e.sousTraitantNom} n’a pas de compte portail`,
+      message: e.sousTraitantUserId
+        ? e.titre
+        : `${e.titre} — à traiter avec le sous-traitant ou à reprendre en interne.`,
+      lien: `/sav/${e.ticketId}`,
+    });
+  }
+
+  /** CDC SAV 14: each step of a subcontracted mission goes to the side that must act next. */
+  @OnEvent(SavEvents.MISSION)
+  async savMission(e: MissionEvent) {
+    const d = e.detail ? ` — ${e.detail}` : '';
+    const versSousTraitant: Partial<Record<MissionEvent['type'], [string, string]>> = {
+      TRANSMISE: [`Nouvelle mission SAV ${e.reference}`, `${e.titre}. Acceptez-la ou refusez-la depuis votre portail.`],
+      PLANIFIEE: [`Créneau validé — ${e.reference}`, `Intervention confirmée${d}.`],
+      RDV_REFUSE: [`Créneau refusé — ${e.reference}`, `Proposez un autre créneau${d}.`],
+      VALIDEE: [`Intervention validée — ${e.reference}`, 'Votre compte rendu a été validé. Merci.'],
+      REPRISE_DEMANDEE: [`Reprise demandée — ${e.reference}`, `Le responsable SAV demande une correction${d}.`],
+      ANNULEE: [`Mission annulée — ${e.reference}`, `La mission vous est retirée${d}.`],
+    };
+    const versResponsable: Partial<Record<MissionEvent['type'], [string, string, 'INFO' | 'ALERTE']>> = {
+      A_TRANSMETTRE: [`Ticket ${e.reference} à transmettre à ${e.sousTraitantNom}`, `${e.titre} — produit réalisé par ce sous-traitant : confirmez la transmission.`, 'INFO'],
+      TRANSMISE: [`Ticket ${e.reference} transmis à ${e.sousTraitantNom}`, e.sousTraitantUserId ? e.titre : `${e.titre} — ${e.sousTraitantNom} n’a pas de compte portail : suivez la mission avec lui.`, e.sousTraitantUserId ? 'INFO' : 'ALERTE'],
+      ACCEPTEE: [`${e.sousTraitantNom} accepte la mission ${e.reference}`, e.titre, 'INFO'],
+      REFUSEE: [`${e.sousTraitantNom} refuse la mission ${e.reference}`, `Motif : ${e.detail ?? '—'}. Réaffectez le ticket ou reprenez-le en interne.`, 'ALERTE'],
+      SANS_REPONSE: [`Pas de réponse de ${e.sousTraitantNom} — ${e.reference}`, 'Le délai d’acceptation est dépassé : relancez-le, réaffectez ou escaladez.', 'ALERTE'],
+      INFOS: [`Question de ${e.sousTraitantNom} — ${e.reference}`, e.detail ?? '', 'INFO'],
+      RDV_PROPOSE: [`Créneau proposé par ${e.sousTraitantNom} — ${e.reference}`, `À valider${d}.`, 'INFO'],
+      CR_SOUMIS: [`Compte rendu à contrôler — ${e.reference}`, `${e.sousTraitantNom} a terminé son intervention : validez ou demandez une reprise.`, 'INFO'],
+    };
+    const st = versSousTraitant[e.type];
+    if (st && e.sousTraitantUserId)
+      await this.notifications.notifyUsers(e.companyId, [e.sousTraitantUserId], {
+        type: 'SAV_MISSION',
+        titre: st[0],
+        message: st[1],
+        lien: `/portail/sav/${e.ticketId}`,
+      });
+    const r = versResponsable[e.type];
+    if (r)
+      await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.RESPONSABLE_SAV], {
+        type: 'SAV_MISSION',
+        niveau: r[2],
+        titre: r[0],
+        message: r[1],
+        lien: `/sav/${e.ticketId}`,
+      });
+  }
+
+  @OnEvent(SavEvents.RETARD)
+  async savRetard(e: SavRetardEvent) {
+    await this.notifications.notifyRoles(
+      e.companyId,
+      [Role.ADMIN, Role.RESPONSABLE_SAV],
+      {
+        type: 'SAV_RETARD',
+        niveau: 'ALERTE',
+        titre: `Ticket SAV ${e.reference} en retard`,
+        message: `${e.titre} — échéance dépassée (${e.dateEcheance.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}).`,
+        lien: `/sav/${e.ticketId}`,
+      },
+      [e.assignedToId],
+    );
+  }
+
+  // ── garanties et réserves (CDC SAV 4.4) ────────────────────────────────
+
+  @OnEvent(GarantieEvents.EXPIRE_BIENTOT)
+  async garantieExpire(e: GarantieExpireEvent) {
+    await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.RESPONSABLE_SAV], {
+      type: 'GARANTIE_ECHEANCE',
+      niveau: 'ALERTE',
+      titre: `Garantie ${TYPES_GARANTIE[e.type] ?? e.type} bientôt expirée — chantier ${e.chantierReference}`,
+      message: `${e.libelle ? `${e.libelle} — ` : ''}fin le ${jour(e.dateFin)}.`,
+      lien: `/chantiers/${e.chantierId}?onglet=garanties`,
+    });
+  }
+
+  @OnEvent(GarantieEvents.RESERVE_RETARD)
+  async reserveRetard(e: ReserveRetardEvent) {
+    await this.notifications.notifyRoles(
+      e.companyId,
+      [Role.ADMIN, Role.RESPONSABLE_SAV],
+      {
+        type: 'RESERVE_RETARD',
+        niveau: 'ALERTE',
+        titre: `Réserve non levée — chantier ${e.chantierReference}`,
+        message: `${e.description.slice(0, 120)} — échéance dépassée (${jour(e.dateEcheance)}).`,
+        lien: `/chantiers/${e.chantierId}?onglet=garanties`,
+      },
+      [e.responsableId],
     );
   }
 
@@ -457,5 +588,47 @@ export class NotificationsListener {
     ) {
       await this.notifications.notifyUsers(e.companyId, [e.installateurUserId], notif);
     }
+  }
+  // ── maintenance préventive (CDC 15) ──────────────────────────────────────
+
+  @OnEvent(MaintenanceEvents.ORDRE_A_VALIDER)
+  async maintenanceAValider(e: MaintenanceEvent) {
+    await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.RESPONSABLE_SAV], {
+      type: 'MAINTENANCE_A_VALIDER',
+      titre: `Maintenance ${e.reference} à valider — ${e.equipement}`,
+      message: `Chantier ${e.chantierReference}, échéance le ${jour(e.echeance)}.`,
+      lien: `/maintenance?ordre=${e.ordreId}`,
+    });
+  }
+
+  @OnEvent(MaintenanceEvents.RAPPEL)
+  async maintenanceRappel(e: MaintenanceEvent) {
+    await this.notifications.notifyUsers(e.companyId, [e.technicienId, e.sousTraitantUserId], {
+      type: 'MAINTENANCE_RAPPEL',
+      titre: `Rappel : maintenance ${e.reference} — ${e.equipement}`,
+      message: `Chantier ${e.chantierReference}${e.debut ? `, le ${jour(e.debut)}` : ''}.`,
+      lien: `/maintenance?ordre=${e.ordreId}`,
+    });
+  }
+
+  @OnEvent(MaintenanceEvents.RETARD)
+  async maintenanceRetard(e: MaintenanceEvent) {
+    await this.notifications.notifyRoles(e.companyId, [Role.ADMIN, Role.RESPONSABLE_SAV], {
+      type: 'MAINTENANCE_RETARD',
+      niveau: 'ALERTE',
+      titre: `Maintenance en retard : ${e.reference} — ${e.equipement}`,
+      message: `Chantier ${e.chantierReference}, échéance du ${jour(e.echeance)} dépassée.`,
+      lien: `/maintenance?ordre=${e.ordreId}`,
+    });
+  }
+
+  @OnEvent(MaintenanceEvents.REALISE)
+  async maintenanceRealisee(e: MaintenanceEvent) {
+    await this.notifications.notifyRoles(e.companyId, [Role.RESPONSABLE_SAV], {
+      type: 'MAINTENANCE_REALISEE',
+      titre: `Maintenance réalisée : ${e.reference} — ${e.equipement}`,
+      message: `Chantier ${e.chantierReference}.`,
+      lien: `/maintenance?ordre=${e.ordreId}`,
+    });
   }
 }

@@ -27,6 +27,12 @@ export class CreateSavClientDto {
   @Min(1)
   chantierId?: number;
 
+  @ApiPropertyOptional({ description: 'Votre produit concerné par le problème' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  clientProduitId?: number;
+
   @ApiPropertyOptional({ enum: SavTicketCategorie })
   @IsOptional()
   @IsEnum(SavTicketCategorie)

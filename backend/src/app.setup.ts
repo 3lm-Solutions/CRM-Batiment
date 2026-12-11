@@ -16,6 +16,11 @@ export function configureApp(app: NestExpressApplication): void {
   const isProd = nodeEnv === 'production';
   const bodyLimit = config.get('BODY_LIMIT', { infer: true });
 
+  // Behind Vercel's proxy, the user's address is in X-Forwarded-For (set by Vercel itself):
+  // without this, every user would share ONE rate-limit counter (the proxy's address) and a busy
+  // day would answer 429 to everybody.
+  if (process.env.VERCEL) app.set('trust proxy', 1);
+
   // First: request ID + one log line per request (silent during tests)
   app.use(createRequestContextMiddleware({ log: nodeEnv !== 'test' }));
 

@@ -61,6 +61,23 @@ export const envSchema = z
       .optional()
       .transform((v) => v?.trim() || undefined),
 
+    // WhatsApp Cloud API (Meta) — CDC SAV 4.9. Unset: WhatsApp sends are logged « non configuré »
+    // and the email goes out instead. Declared here so they reach process.env.
+    WHATSAPP_TOKEN: z.string().optional().transform((v) => v?.trim() || undefined),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().optional().transform((v) => v?.trim() || undefined),
+    WHATSAPP_API_VERSION: z.string().optional().transform((v) => v?.trim() || undefined),
+
+    // Vercel Cron (deployment): secret of GET /api/v1/taches-planifiees/quotidiennes. Unset: the
+    // route answers 404 (the @Cron jobs run by themselves outside Vercel).
+    // Connections per API instance (Vercel default 3, otherwise 10): see prisma.service.ts.
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
+
+    CRON_SECRET: z
+      .string()
+      .optional()
+      .transform((v) => v?.trim() || undefined)
+      .pipe(z.string().min(16, 'CRON_SECRET must be at least 16 characters').optional()),
+
     // Uploaded files (Step 11). Kept OUTSIDE the repository and the database; back it up
     // with the database. Relative paths are resolved from the API's working directory.
     STORAGE_DIR: z.string().default('./storage'),

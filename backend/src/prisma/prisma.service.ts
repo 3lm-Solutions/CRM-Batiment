@@ -12,13 +12,29 @@ import { PrismaClient } from '../generated/prisma/client';
  * and `$transaction` typing was lost (`as any`). Extending gives every model,
  * `$transaction`, `$queryRaw`... automatically, fully typed.
  */
+/**
+ * Connection pool of one API instance. On Vercel every warm instance has its own pool: a small one
+ * (3) keeps the total under the database's limit when many instances run at once. A request waits
+ * 10 s at most for a free connection, then fails cleanly instead of hanging.
+ */
+export function poolOptions(max: number | undefined, vercel: boolean) {
+  return {
+    max: max ?? (vercel ? 3 : 10),
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 10_000,
+  };
+}
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor(config: ConfigService<Env, true>) {
     super({
-      adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL', { infer: true }) }),
+      adapter: new PrismaPg({
+        connectionString: config.get('DATABASE_URL', { infer: true }),
+        ...poolOptions(config.get('DB_POOL_MAX', { infer: true }), !!process.env.VERCEL),
+      }),
     });
   }
 

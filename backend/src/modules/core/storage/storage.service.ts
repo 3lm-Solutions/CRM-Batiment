@@ -14,6 +14,9 @@ import type { Env } from '../../../config/env.validation';
  *
  * Keys format: `<companyId>/<yyyy-mm>/<uuid>.<ext>`.
  */
+/** Longest wait for Supabase Storage (upload / download of one file), then the request fails cleanly. */
+const STOCKAGE_DELAI_MS = 30_000;
+
 @Injectable()
 export class StorageService implements OnModuleInit {
   private readonly logger = new Logger(StorageService.name);
@@ -47,6 +50,8 @@ export class StorageService implements OnModuleInit {
       const url = `${this.supabaseUrl}/storage/v1/object/${this.supabaseBucket}/${key}`;
       const res = await fetch(url, {
         method: 'POST',
+        // a storage that does not answer must not hold the request until Vercel's 60 s limit
+        signal: AbortSignal.timeout(STOCKAGE_DELAI_MS),
         headers: {
           Authorization: `Bearer ${this.supabaseKey}`,
           'Content-Type': this.mimeFor(ext),
@@ -75,6 +80,7 @@ export class StorageService implements OnModuleInit {
     if (this.supabaseUrl && this.supabaseKey) {
       const url = `${this.supabaseUrl}/storage/v1/object/${this.supabaseBucket}/${key}`;
       const res = await fetch(url, {
+        signal: AbortSignal.timeout(STOCKAGE_DELAI_MS),
         headers: {
           Authorization: `Bearer ${this.supabaseKey}`,
         },
@@ -105,6 +111,7 @@ export class StorageService implements OnModuleInit {
       try {
         await fetch(url, {
           method: 'DELETE',
+          signal: AbortSignal.timeout(10_000),
           headers: {
             Authorization: `Bearer ${this.supabaseKey}`,
             'Content-Type': 'application/json',

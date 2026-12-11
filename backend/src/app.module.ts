@@ -32,6 +32,11 @@ import { SandboxModule } from './modules/pilotage/sandbox/sandbox.module';
 import { NotificationsModule } from './modules/pilotage/notifications/notifications.module';
 import { RelancesModule } from './modules/pilotage/relances/relances.module';
 import { SavModule } from './modules/pilotage/sav/sav.module';
+import { GarantiesModule } from './modules/pilotage/garanties/garanties.module';
+import { LogementsModule } from './modules/pilotage/logements/logements.module';
+import { MaintenanceModule } from './modules/pilotage/maintenance/maintenance.module';
+import { EnvoisModule } from './modules/pilotage/envois/envois.module';
+import { TachesPlanifieesModule } from './modules/pilotage/taches-planifiees/taches-planifiees.module';
 import { AssistantModule } from './modules/ia/assistant/assistant.module';
 import { DevisIaModule } from './modules/ia/devis-ia/devis-ia.module';
 import { OcrModule } from './modules/ia/ocr/ocr.module';
@@ -55,8 +60,9 @@ import { PrismaModule } from './prisma/prisma.module';
     // AFTER a transaction commits — see Step 7. No module needs to import them.
     // 07/12: the answer waits for them (common/events, Vercel stops after the answer).
     EventEmitterModule.forRoot(),
-    // Scheduled jobs (insurance expiry check). Disabled in tests.
-    ...(process.env.NODE_ENV === 'test' ? [] : [ScheduleModule.forRoot()]),
+    // Scheduled jobs (@Cron). Disabled in tests, and on Vercel (VERCEL=1): the API sleeps between
+    // requests there, so Vercel Cron calls GET /taches-planifiees/quotidiennes once a day instead.
+    ...(process.env.NODE_ENV === 'test' || process.env.VERCEL ? [] : [ScheduleModule.forRoot()]),
 
     // ── infrastructure ──
     PrismaModule,
@@ -99,6 +105,11 @@ import { PrismaModule } from './prisma/prisma.module';
     NotificationsModule,
     RelancesModule,
     SavModule,
+    GarantiesModule,
+    LogementsModule,
+    MaintenanceModule,
+    EnvoisModule,
+    TachesPlanifieesModule, // Vercel Cron: the daily jobs, once a day
     DashboardModule,
     DemoRequestsModule,
     // Démo en ligne (Step 15): instance séparée, réinitialisée chaque nuit (DEMO_MODE)

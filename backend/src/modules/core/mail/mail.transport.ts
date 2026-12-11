@@ -72,6 +72,8 @@ export class ResendMailTransport implements MailTransport {
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        // a provider that does not answer must not hold the request until Vercel's 60 s limit
+        signal: AbortSignal.timeout(15_000),
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
