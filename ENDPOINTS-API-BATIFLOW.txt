@@ -1,5 +1,7 @@
-BÂTIFLOW — TOUT CE QUE L'APPLICATION PEUT FAIRE
+BATILIA — TOUT CE QUE L'APPLICATION PEUT FAIRE
 ==============================================
+
+Le site web et l'application mobile utilisent le même serveur et les mêmes données.
 
 Pour chaque action :
 - la première ligne est l'adresse utilisée par les développeurs ;
@@ -12,10 +14,12 @@ Les personnes :
 - Commercial : clients, demandes, visites et devis
 - Assistante : clients, devis, factures et chantiers
 - Chef de chantier : ses chantiers et ses tâches, sans les prix
-- Sous-traitant : ses chantiers, ses tâches, ses heures
+- Responsable SAV : tout le service après-vente, sans les prix (il peut refuser ou fermer un ticket et décider de la garantie)
+- Agent SAV : les tickets SAV et les visites chez les clients, sans les prix (il ne refuse pas et ne ferme pas un ticket)
+- Sous-traitant : ses chantiers, ses tâches, ses heures, ses missions SAV et ses entretiens
 - Installateur : un sous-traitant à qui on confie la pose d'un chantier (ses missions, sans les prix)
 - Fournisseur : ses commandes
-- Client : son devis et son espace en ligne, sans compte
+- Client : son devis, son espace en ligne et l'enquête de satisfaction, sans compte
 
 
 1. SE CONNECTER ET MON COMPTE
@@ -39,15 +43,15 @@ POST /auth/change-password
 
 POST /auth/forgot-password
    Mot de passe oublié : recevoir un code par email.
-   Qui : Tout le monde, sans compte   |   Où : Web
+   Qui : Tout le monde, sans compte   |   Où : Web et mobile
 
 POST /auth/verify-reset-code
    Vérifier le code reçu par email.
-   Qui : Tout le monde, sans compte   |   Où : Prêt, pas encore dans un écran
+   Qui : Tout le monde, sans compte   |   Où : Mobile
 
 POST /auth/reset-password
    Choisir un nouveau mot de passe avec le code reçu.
-   Qui : Tout le monde, sans compte   |   Où : Web
+   Qui : Tout le monde, sans compte   |   Où : Web et mobile
 
 GET /auth/me
    Voir mon profil.
@@ -55,19 +59,19 @@ GET /auth/me
 
 PATCH /auth/me
    Modifier mon profil.
-   Qui : Tout le monde (connecté)   |   Où : Web
+   Qui : Tout le monde (connecté)   |   Où : Web et mobile
 
 GET /auth/me/signature
    Voir ma signature.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 PUT /auth/me/signature
    Enregistrer ma signature (elle sera mise sur les devis).
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 DELETE /auth/me/signature
    Supprimer ma signature.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Prêt, pas encore dans un écran
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Mobile
 
 POST /mobile/appareils
    Enregistrer le téléphone pour recevoir les notifications.
@@ -87,7 +91,7 @@ DELETE /mobile/appareils/:jeton
 
 GET /company
    Voir les coordonnées de l'entreprise.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
 
 PATCH /company
    Modifier les coordonnées de l'entreprise.
@@ -95,7 +99,7 @@ PATCH /company
 
 GET /company/settings
    Voir les réglages : TVA, acompte, marge, mode d'installation.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
 
 PATCH /company/settings
    Modifier les réglages : prix, TVA, acompte, et mode d'installation (Pose / Régie / Les deux).
@@ -107,7 +111,7 @@ GET /users
 
 GET /users/options
    Liste des personnes à choisir dans un menu (ex. choisir un chef de chantier).
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 GET /users/:id
    Voir un compte.
@@ -186,7 +190,7 @@ GET /public/espace-client/:token/factures/:id
    Qui : Tout le monde, sans compte   |   Où : Web
 
 POST /public/espace-client/:token/sav
-   Le client signale un souci après les travaux (avec photos).
+   Le client signale un souci après les travaux, avec photos (seulement sur un chantier terminé).
    Qui : Tout le monde, sans compte   |   Où : Web
 
 GET /public/espace-client/:token/avancement/:photoId
@@ -211,7 +215,7 @@ POST /public/espace-client/:token/sav/:id/messages
 
 GET /clients
    Voir la liste des clients (recherche par nom, téléphone, email ou ville).
-   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 GET /clients/doublons
    Vérifier si un client existe déjà (même téléphone ou même email).
@@ -219,15 +223,15 @@ GET /clients/doublons
 
 GET /clients/:id
    Voir la fiche d'un client.
-   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /clients
    Créer un client (le mobile peut demander de vérifier d'abord s'il existe déjà).
-   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 PATCH /clients/:id
    Modifier un client.
-   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /clients/:id/archive
    Ranger un client dans les archives.
@@ -261,17 +265,33 @@ DELETE /types-projet/:id
    Supprimer un type de projet.
    Qui : Admin   |   Où : Prêt, pas encore dans un écran
 
+GET /clients/:clientId/produits
+   Voir les produits posés chez le client (utile pour un SAV).
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /clients/:clientId/produits/options
+   Liste des prestations à choisir pour ajouter un produit posé.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /clients/:clientId/produits
+   Ajouter un produit posé chez le client.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+DELETE /clients/:clientId/produits/:id
+   Retirer un produit posé chez le client.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
 
 5. DEMANDES DE DEVIS ET PROSPECTS TERRAIN
 -----------------------------------------
 
 GET /demandes-devis
    Voir la liste des demandes de devis (on peut filtrer, ou ne voir que les siennes).
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 GET /demandes-devis/:id
    Voir une demande de devis avec ses devis, photos et notes vocales.
-   Qui : Admin, Commercial, Assistante   |   Où : Prêt, pas encore dans un écran
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /demandes-devis
    Enregistrer une nouvelle demande de devis d'un client.
@@ -283,23 +303,23 @@ PATCH /demandes-devis/:id
 
 POST /demandes-devis/:id/prendre-en-charge
    Je m'occupe de cette demande.
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /demandes-devis/:id/qualifier
    La demande est prête à être chiffrée.
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /demandes-devis/:id/perdre
    Le client ne donne pas suite.
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /demandes-devis/:id/reouvrir
    Reprendre une demande.
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /demandes-devis/:id/convertir-en-devis
    Créer le devis à partir de la demande.
-   Qui : Admin, Commercial   |   Où : Web
+   Qui : Admin, Commercial   |   Où : Web et mobile
 
 DELETE /demandes-devis/:id
    Supprimer une demande de devis.
@@ -419,7 +439,7 @@ DELETE /devis/:id
 
 POST /devis/:id/envoyer
    Envoyer le devis au client par email (avec le PDF et un lien pour répondre).
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /devis/:id/renvoyer-lien
    Renvoyer le lien du devis au client.
@@ -435,7 +455,7 @@ POST /devis/:id/annuler
 
 POST /devis/:id/demander-signature
    Envoyer au client le lien pour signer en ligne.
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 POST /devis/:id/signer-conseiller
    Le conseiller signe le devis. Si le client a dit oui par téléphone, le devis est signé tout de suite.
@@ -547,7 +567,7 @@ POST /devis/:devisId/ia/appliquer
 
 GET /catalogue/categories
    Voir les catégories du catalogue.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /catalogue/categories
    Créer une catégorie.
@@ -575,11 +595,11 @@ DELETE /catalogue/sous-categories/:id
 
 GET /catalogue/materiaux
    Voir les matériaux.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 GET /catalogue/materiaux/:id
    Voir un matériau.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Prêt, pas encore dans un écran
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Mobile
 
 POST /catalogue/materiaux
    Créer un matériau.
@@ -691,7 +711,7 @@ POST /commandes-fournisseur
 
 GET /commandes-fournisseur/:id
    Voir une commande (sans les prix pour le chef et l'installateur).
-   Qui : Admin, Commercial, Assistante, Chef de chantier, Installateur   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Installateur   |   Où : Web et mobile
 
 PATCH /commandes-fournisseur/:id
    Modifier une commande.
@@ -739,7 +759,7 @@ GET /fournisseurs
 
 GET /fournisseurs/:id
    Voir la fiche d'un fournisseur.
-   Qui : Admin, Commercial, Assistante   |   Où : Prêt, pas encore dans un écran
+   Qui : Admin, Commercial, Assistante   |   Où : Web
 
 POST /fournisseurs
    Créer un fournisseur.
@@ -820,6 +840,14 @@ POST /depenses/:id/refuser
 GET /validations/compteurs
    Nombre de choses à vérifier : signatures papier, livraisons avec écarts, factures fournisseur.
    Qui : Admin, Assistante   |   Où : Mobile
+
+POST /ocr/bon-livraison
+   Lire automatiquement la photo d'un bon de livraison (articles et quantités).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant   |   Où : Mobile
+
+POST /ocr/facture-fournisseur
+   Lire automatiquement la photo d'une facture fournisseur (montants, date, numéro).
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Mobile
 
 
 12. INSTALLATIONS CONFIÉES À UN INSTALLATEUR
@@ -951,7 +979,7 @@ GET /factures
 
 GET /factures/:id
    Voir une facture.
-   Qui : Admin, Commercial, Assistante   |   Où : Web
+   Qui : Admin, Commercial, Assistante   |   Où : Web et mobile
 
 GET /factures/:id/pdf
    Télécharger la facture en PDF.
@@ -1039,11 +1067,11 @@ POST /relances/executer
 
 GET /chantiers
    Voir la liste des chantiers (filtres : statut, période, équipe). Le chef de chantier voit seulement les siens.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 GET /chantiers/:id
    Voir un chantier en détail.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /chantiers
    Créer un chantier sans devis.
@@ -1051,23 +1079,23 @@ POST /chantiers
 
 PATCH /chantiers/:id
    Modifier un chantier (dont le mode d'installation, par le bureau).
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:id/demarrer
    Démarrer le chantier.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:id/suspendre
    Mettre le chantier en pause.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:id/reprendre
    Reprendre le chantier après une pause.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:id/terminer
    Indiquer que les travaux sont finis.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:id/cloturer
    Fermer définitivement le chantier.
@@ -1119,7 +1147,7 @@ GET /planning
 
 GET /chantiers/:chantierId/taches
    Voir les tâches d'un chantier.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Mobile
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:chantierId/taches
    Créer une tâche et choisir qui la fait (les personnes choisies sont prévenues).
@@ -1143,7 +1171,7 @@ POST /chantiers/:chantierId/taches/:tacheId/commentaires
 
 GET /chantiers/:chantierId/photos
    Voir les photos avant / après du chantier.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:chantierId/photos
    Le chef ou le bureau prend des photos avant / après d'une tâche.
@@ -1155,11 +1183,11 @@ DELETE /chantiers/:chantierId/photos/:id
 
 POST /chantiers/:chantierId/photos/valider
    Accepter des photos : le client pourra les voir.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:chantierId/photos/masquer
    Cacher des photos au client.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 GET /chantiers/:chantierId/retours
    Voir les messages du client sur son chantier.
@@ -1179,7 +1207,7 @@ POST /chantiers/:chantierId/retours/:id/rouvrir
 
 GET /chantiers/:chantierId/rapports
    Voir les comptes rendus des sous-traitants sur un chantier.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /chantiers/:chantierId/rapports
    Le chef ou le bureau écrit un compte rendu du chantier (avec photos).
@@ -1191,11 +1219,15 @@ DELETE /chantiers/:chantierId/rapports/:id
 
 POST /rapports/:id/valider
    Accepter un compte rendu.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /rapports/:id/rejeter
    Renvoyer un compte rendu au sous-traitant avec un commentaire.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web et mobile
+
+POST /chantiers/import
+   Importer plusieurs chantiers d'un coup depuis un fichier Excel (CSV), avec un aperçu avant.
+   Qui : Admin, Commercial, Assistante   |   Où : Web
 
 
 17. SOUS-TRAITANTS
@@ -1203,7 +1235,7 @@ POST /rapports/:id/rejeter
 
 GET /pointages
    Voir les heures déclarées par les sous-traitants.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 GET /pointages/resume/:sousTraitantId
    Voir le total des heures d'un sous-traitant.
@@ -1211,15 +1243,15 @@ GET /pointages/resume/:sousTraitantId
 
 POST /pointages/valider
    Accepter des heures déclarées.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 POST /pointages/:id/refuser
    Refuser des heures déclarées.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
 
 GET /contrats-sous-traitance
    Voir les contrats des sous-traitants.
-   Qui : Admin, Assistante, Chef de chantier   |   Où : Prêt, pas encore dans un écran
+   Qui : Admin, Assistante, Chef de chantier   |   Où : Web
 
 POST /contrats-sous-traitance
    Créer un contrat de sous-traitance.
@@ -1315,27 +1347,27 @@ DELETE /sous-traitants/:id/notations/:nid
 
 GET /portail/sous-traitant/photos
    Sous-traitant : voir mes photos.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 POST /portail/sous-traitant/photos
    Sous-traitant : envoyer des photos avant / après.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 DELETE /portail/sous-traitant/photos/:id
    Sous-traitant : supprimer une de mes photos.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 GET /portail/sous-traitant/pointages
    Sous-traitant : voir mes heures.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 POST /portail/sous-traitant/pointages
    Sous-traitant : déclarer mes heures.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 DELETE /portail/sous-traitant/pointages/:id
    Sous-traitant : supprimer des heures déclarées.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 GET /portail/sous-traitant/profil
    Sous-traitant : voir mon profil.
@@ -1347,11 +1379,11 @@ GET /portail/sous-traitant/tableau-de-bord
 
 GET /portail/sous-traitant/chantiers
    Sous-traitant : voir mes chantiers.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 GET /portail/sous-traitant/chantiers/:id
    Sous-traitant : voir un de mes chantiers.
-   Qui : Sous-traitant   |   Où : Web
+   Qui : Sous-traitant   |   Où : Web et mobile
 
 PATCH /portail/sous-traitant/taches/:tacheId/checklist/:itemId
    Sous-traitant : cocher une case d'une de mes tâches.
@@ -1418,63 +1450,443 @@ POST /portail/fournisseur/commandes/:id/expediee
    Qui : Fournisseur   |   Où : Web
 
 
-20. SAV (APRÈS-VENTE)
+20. SAV : LES TICKETS
 ---------------------
 
 GET /sav
-   Voir les demandes après-vente (SAV).
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web et mobile
+   Voir les tickets SAV (le chef voit ceux de ses chantiers, le sous-traitant ceux de ses missions).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+GET /sav/doublons
+   Avant de créer un ticket : voir s'il y a déjà un ticket ouvert pour ce client ou ce chantier.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
 
 GET /sav/chantiers
    Voir les chantiers d'un client pour lesquels on peut ouvrir un SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
 
 GET /sav/:id
-   Voir une demande SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Voir un ticket SAV : visites, missions, garanties, photos et historique.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /sav
-   Créer une demande SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Créer un ticket SAV sur un chantier terminé (l'admin et le responsable SAV peuvent passer outre).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 PATCH /sav/:id
    Modifier une demande SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /sav/:id/notes
-   Ajouter une note à une demande SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Ajouter une note à un ticket SAV (interne, ou envoyée au client par email).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /sav/:id/photos
    Ajouter des photos à une demande SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 DELETE /sav/:id/photos/:fichierId
    Supprimer une photo d'une demande SAV.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/:id/qualifier
+   SAV : la demande est vérifiée et complète.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/:id/planifier
+   SAV : une date d'intervention est prévue.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /sav/:id/prendre-en-charge
    SAV : je m'en occupe.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /sav/:id/attente-client
    SAV : on attend le client.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
 
 POST /sav/:id/resoudre
    SAV : c'est réglé.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/:id/rejeter
+   SAV : refuser la demande, avec la raison (envoyée au client).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web et mobile
 
 POST /sav/:id/rouvrir
    SAV : rouvrir.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web et mobile
+
+POST /sav/:id/reprendre
+   SAV : reprendre en interne un ticket confié à un sous-traitant.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
 
 POST /sav/:id/cloturer
-   SAV : fermer.
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   SAV : fermer (le client reçoit l'enquête de satisfaction).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web et mobile
+
+GET /sav/:id/garantie
+   Voir les garanties qui peuvent couvrir ce ticket.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /sav/:id/garantie
+   Décider si la garantie prend en charge ce ticket, avec la raison.
+   Qui : Admin, Responsable SAV   |   Où : Web
+
+GET /sav/export
+   Télécharger la liste des tickets pour Excel.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /sav/tableau-de-bord
+   Tableau de bord SAV : tickets par statut et priorité, ouverts et réglés par semaine, catégories.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /sav/retards/stats
+   Voir les tickets en retard (prise en charge ou réparation trop longue).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /sav/enquetes/stats
+   Voir les notes de satisfaction des clients.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+GET /sav-indicateurs
+   Voir les chiffres du SAV : délais, taux de réouverture, sous-traitants.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+GET /sav-indicateurs/export.xls
+   Télécharger les chiffres du SAV pour Excel.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+GET /public/sav/enquete/:token
+   Le client ouvre l'enquête de satisfaction reçue par email (sans compte).
+   Qui : Tout le monde, sans compte   |   Où : Web
+
+POST /public/sav/enquete/:token
+   Le client donne sa note (de 1 à 5) et un commentaire. Une seule réponse possible.
+   Qui : Tout le monde, sans compte   |   Où : Web
 
 
-21. TABLEAUX DE BORD
+21. SAV : LES VISITES DES TECHNICIENS
+-------------------------------------
+
+POST /sav/:id/interventions
+   Prévoir une visite : technicien, jour et heures, consignes (le client est prévenu).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+GET /sav/:id/suggestions
+   Voir les techniciens proposés pour un créneau (compétence, disponibilité, zone, charge).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /sav/interventions/:iid/replanifier
+   Déplacer une visite, avec la raison (le client est prévenu).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/interventions/:iid/demarrer
+   Le technicien commence la visite.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/interventions/:iid/terminer
+   Le technicien écrit le compte rendu : diagnostic, travaux faits, pièces.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/interventions/:iid/photos
+   Ajouter des photos avant, pendant ou après la visite (12 au plus).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/interventions/:iid/signer
+   Le client signe le compte rendu sur l'écran : accepté, ou avec des réserves.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /sav/interventions/:iid/annuler
+   Annuler une visite, avec la raison (le client est prévenu).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+
+22. SAV : LE PLANNING DE L'ÉQUIPE
+---------------------------------
+
+GET /sav-planning
+   Voir le planning SAV : visites, absences et techniciens trop chargés (jour, semaine, mois).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /sav-planning/equipe
+   Voir l'équipe SAV : compétences, zone et charge de chacun.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+PATCH /sav-planning/equipe/:userId
+   Modifier les compétences et la zone d'un technicien.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+POST /sav-planning/absences
+   Ajouter une absence d'un technicien (congé, formation…).
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+DELETE /sav-planning/absences/:id
+   Supprimer une absence.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+
+23. SAV : LES MISSIONS CONFIÉES À UN SOUS-TRAITANT
+--------------------------------------------------
+
+POST /sav/:id/missions
+   Confier un ticket à un sous-traitant, avec des consignes (il est prévenu tout de suite).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+GET /sav-missions/a-traiter
+   Sous-traitant : voir les missions qui attendent une réponse de ma part.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Mobile
+
+GET /sav-missions/:id
+   Voir une mission et son historique.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Mobile
+
+POST /sav-missions/:id/transmettre
+   Renvoyer la mission au sous-traitant.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+POST /sav-missions/:id/accepter
+   Sous-traitant : accepter la mission.
+   Qui : Sous-traitant   |   Où : Web et mobile
+
+POST /sav-missions/:id/refuser
+   Sous-traitant : refuser la mission, avec la raison.
+   Qui : Sous-traitant   |   Où : Web et mobile
+
+POST /sav-missions/:id/infos
+   Sous-traitant : poser une question au responsable SAV.
+   Qui : Sous-traitant   |   Où : Web et mobile
+
+POST /sav-missions/:id/proposer-rdv
+   Sous-traitant : proposer un technicien et un créneau (dans le futur).
+   Qui : Sous-traitant   |   Où : Web et mobile
+
+POST /sav-missions/:id/valider-rdv
+   Accepter le créneau proposé : la visite est prévue et le client prévenu.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+POST /sav-missions/:id/refuser-rdv
+   Refuser le créneau proposé, avec la raison.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+POST /sav-missions/:id/valider
+   Valider le travail du sous-traitant après son compte rendu.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+POST /sav-missions/:id/reprise
+   Demander au sous-traitant de refaire le travail, avec la raison.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+POST /sav-missions/:id/annuler
+   Annuler la mission.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV   |   Où : Web
+
+
+24. LOGEMENTS, GARANTIES ET RÉSERVES
+------------------------------------
+
+GET /chantiers/:id/logements
+   Voir les logements d'un chantier (bâtiment, numéro, occupant).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /chantiers/:id/logements/options
+   Liste des logements à choisir dans un menu.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /chantiers/:id/logements
+   Ajouter un logement à un chantier.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /chantiers/:id/logements/import
+   Importer les logements depuis un fichier Excel (CSV), avec un aperçu avant.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+PATCH /logements/:id
+   Modifier un logement.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+DELETE /logements/:id
+   Supprimer un logement.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /garanties/resume
+   Voir les garanties qui finissent bientôt et les réserves pas encore levées.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /garanties
+   Voir les garanties (parfait achèvement, biennale, décennale…).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /garanties
+   Ajouter une garantie à un chantier.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /chantiers/:id/garanties/legales
+   Créer d'un coup les 3 garanties légales du chantier à partir de la date de réception.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+PATCH /garanties/:id
+   Modifier une garantie.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Prêt, pas encore dans un écran
+
+DELETE /garanties/:id
+   Supprimer une garantie.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /garanties/:id/documents
+   Ajouter un document à une garantie (attestation, contrat).
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+DELETE /garanties/:id/documents/:fid
+   Retirer un document d'une garantie.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Prêt, pas encore dans un écran
+
+GET /reserves
+   Voir les réserves (défauts notés à la réception des travaux).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /reserves/options
+   Liste des réserves à choisir dans un menu.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /reserves
+   Noter une réserve : défaut, endroit, photos.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+PATCH /reserves/:id
+   Modifier une réserve.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Prêt, pas encore dans un écran
+
+DELETE /reserves/:id
+   Supprimer une réserve.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /reserves/:id/preuves
+   Ajouter une photo qui prouve la réparation.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+DELETE /reserves/:id/preuves/:fid
+   Retirer une photo de preuve.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /reserves/:id/lever
+   Lever la réserve : réparation faite, avec une photo et un commentaire.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /reserves/:id/rouvrir
+   Rouvrir une réserve levée par erreur.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+
+25. MAINTENANCE PRÉVENTIVE
+--------------------------
+
+GET /maintenance/tableau-de-bord
+   Tableau de bord de la maintenance : ordres à faire, en retard, réalisés.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /maintenance/equipements
+   Voir les équipements posés (chaudière, VMC, climatisation…).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+GET /maintenance/equipements/:id
+   Voir un équipement : plans d'entretien, historique, tickets SAV.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /maintenance/equipements
+   Ajouter un équipement à un chantier ou un logement.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+PATCH /maintenance/equipements/:id
+   Modifier un équipement.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /maintenance/chantiers/:id/equipements/import
+   Importer les équipements d'un chantier depuis un fichier Excel (CSV), avec un aperçu avant.
+   Qui : Admin, Commercial, Assistante, Responsable SAV, Agent SAV   |   Où : Web
+
+POST /maintenance/equipements/:id/plans
+   Créer un plan d'entretien : tous les combien, check-list, technicien.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+PATCH /maintenance/plans/:id
+   Modifier ou mettre en pause un plan d'entretien.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web
+
+GET /maintenance/ordres
+   Voir les ordres de maintenance (le technicien et le sous-traitant voient les leurs).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+GET /maintenance/ordres/:id
+   Voir un ordre de maintenance.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Mobile
+
+POST /maintenance/ordres/:id/valider
+   Valider un ordre créé automatiquement.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/planifier
+   Prévoir la date et l'intervenant (technicien ou sous-traitant).
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/demarrer
+   Commencer l'entretien.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/cloturer
+   Terminer l'entretien : check-list, rapport, relevés. La date suivante est calculée.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/photos
+   Ajouter des photos avant, pendant ou après l'entretien (12 au plus).
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/correctif
+   Signaler une panne vue pendant l'entretien : un ticket SAV est créé.
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Sous-traitant, Responsable SAV, Agent SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/reporter
+   Reporter l'entretien, avec la raison.
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web et mobile
+
+POST /maintenance/ordres/:id/annuler
+   Annuler l'entretien, avec la raison (le plan passe à la date suivante).
+   Qui : Admin, Commercial, Assistante, Responsable SAV   |   Où : Web et mobile
+
+
+26. ENVOIS AUX CLIENTS (EMAILS ET WHATSAPP)
+-------------------------------------------
+
+GET /envois
+   Voir les emails et messages WhatsApp envoyés aux clients, avec leur état.
+   Qui : Admin, Responsable SAV   |   Où : Web
+
+POST /envois/:id/renvoyer
+   Renvoyer un message qui n'est pas parti.
+   Qui : Admin, Responsable SAV   |   Où : Web
+
+GET /envois/modeles-email
+   Voir les textes des emails envoyés aux clients.
+   Qui : Admin, Responsable SAV   |   Où : Web
+
+PUT /envois/modeles-email/:evenement
+   Modifier le texte d'un email.
+   Qui : Admin   |   Où : Web
+
+DELETE /envois/modeles-email/:evenement
+   Revenir au texte d'origine d'un email.
+   Qui : Admin   |   Où : Web
+
+GET /envois/modeles
+   Voir les noms des modèles WhatsApp.
+   Qui : Admin, Responsable SAV   |   Où : Web
+
+PUT /envois/modeles/:code
+   Modifier le nom d'un modèle WhatsApp.
+   Qui : Admin   |   Où : Web
+
+
+27. TABLEAUX DE BORD
 --------------------
 
 GET /dashboard
@@ -1490,7 +1902,7 @@ GET /dashboard/commercial
    Qui : Admin, Commercial, Assistante   |   Où : Mobile
 
 
-22. NOTIFICATIONS
+28. NOTIFICATIONS
 -----------------
 
 GET /notifications
@@ -1510,7 +1922,7 @@ POST /notifications/:id/lue
    Qui : Tout le monde (connecté)   |   Où : Web
 
 
-23. HISTORIQUE
+29. HISTORIQUE
 --------------
 
 GET /audit
@@ -1522,7 +1934,7 @@ GET /audit/:entite/:entiteId
    Qui : Admin   |   Où : Prêt, pas encore dans un écran
 
 
-24. ASSISTANT DU SITE ET PERSONNES INTÉRESSÉES
+30. ASSISTANT DU SITE ET PERSONNES INTÉRESSÉES
 ----------------------------------------------
 
 POST /public/assistant/sessions
@@ -1610,7 +2022,7 @@ DELETE /assistant/connaissances/:id
    Qui : Admin   |   Où : Web
 
 
-25. DÉMONSTRATION
+31. DÉMONSTRATION
 -----------------
 
 POST /public/demo-requests
@@ -1654,12 +2066,12 @@ POST /public/demo/connexion
    Qui : Tout le monde, sans compte   |   Où : Web
 
 
-26. FICHIERS
+32. FICHIERS
 ------------
 
 POST /fichiers
    Envoyer un fichier (photo ou PDF).
-   Qui : Admin, Commercial, Assistante, Chef de chantier   |   Où : Web
+   Qui : Admin, Commercial, Assistante, Chef de chantier, Responsable SAV, Agent SAV   |   Où : Web
 
 GET /fichiers/:id
    Voir les informations d'un fichier.
@@ -1667,12 +2079,16 @@ GET /fichiers/:id
 
 GET /fichiers/:id/contenu
    Ouvrir ou télécharger un fichier.
-   Qui : Tout le monde (connecté)   |   Où : Web
+   Qui : Tout le monde (connecté)   |   Où : Web et mobile
 
 
-27. SERVEUR
+33. SERVEUR
 -----------
 
 GET /health
    Vérifier que le serveur fonctionne.
    Qui : Tout le monde, sans compte   |   Où : Prêt, pas encore dans un écran
+
+GET /taches-planifiees/quotidiennes
+   Tâches automatiques de chaque jour : rappels, retards SAV, maintenances à venir, garanties, emails à renvoyer.
+   Qui : Le serveur, avec une clé secrète   |   Où : Automatique, chaque jour
