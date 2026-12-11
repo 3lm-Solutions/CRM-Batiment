@@ -13,4 +13,10 @@ export function cleEmail(email: string | null | undefined): string | null {
   return e.includes('@') ? e : null;
 }
 
-export type Correspondance = 'TELEPHONE' | 'EMAIL';
+/** SIRET: its 14 digits, whatever the separators (null when it is not a complete SIRET). */
+export function cleSiret(siret: string | null | undefined): string | null {
+  const chiffres = (siret ?? '').replace(/\D/g, '');
+  return chiffres.length === 14 ? chiffres : null;
+}
+
+export type Correspondance = 'TELEPHONE' | 'EMAIL' | 'SIRET';

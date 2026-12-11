@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -103,6 +104,19 @@ export class CreateClientDto {
   @TrimOrNull()
   @IsPhone()
   telephone?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ['EMAIL', 'WHATSAPP', 'EMAIL_WHATSAPP'],
+    description: 'Canal préféré pour le suivi SAV (CDC 4.9)',
+  })
+  @IsOptional()
+  @IsIn(['EMAIL', 'WHATSAPP', 'EMAIL_WHATSAPP'])
+  canalPrefere?: string;
+
+  @ApiPropertyOptional({ description: 'Consentement explicite du client aux messages WhatsApp' })
+  @IsOptional()
+  @IsBoolean()
+  consentementWhatsapp?: boolean;
 
   @ApiPropertyOptional({ example: 'claire.martin@mail.fr' })
   @IsOptional()
@@ -210,7 +224,28 @@ export class DoublonsClientQueryDto {
   @MaxLength(254)
   email?: string;
 
+  @ApiPropertyOptional({ example: '732 829 320 00074' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  siret?: string;
+
   /** Ignorer ce client (vérification pendant la modification de sa fiche) */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  excludeId?: number;
+}
+
+/** GET /clients/recherche-entreprise */
+export class RechercheEntrepriseQueryDto {
+  @ApiProperty({ example: '732 829 320 00074', description: 'SIREN, SIRET ou TVA française' })
+  @IsString()
+  @MaxLength(40)
+  q!: string;
+
+  /** Ignorer ce client (modification de sa fiche) */
   @ApiPropertyOptional()
   @IsOptional()
   @IsInt()

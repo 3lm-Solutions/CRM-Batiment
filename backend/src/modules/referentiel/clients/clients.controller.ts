@@ -13,13 +13,14 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { type AuthUser, BUREAU, CurrentUser, Roles, STAFF } from '../../../common';
+import { type AuthUser, BUREAU, CurrentUser, Roles, SAV_EQUIPE, STAFF } from '../../../common';
 import { Role } from '../../../generated/prisma/client';
 import { ClientsService } from './clients.service';
 import {
   CreateClientDto,
   DoublonsClientQueryDto,
   QueryClientsDto,
+  RechercheEntrepriseQueryDto,
   UpdateClientDto,
 } from './dto/clients.dto';
 
@@ -30,6 +31,7 @@ import {
 export class ClientsController {
   constructor(private readonly clients: ClientsService) {}
 
+  @Roles(...BUREAU, ...SAV_EQUIPE)
   @Get()
   @ApiOperation({ summary: 'Liste paginée (actifs par défaut, ?archived=true pour les archivés)' })
   findAll(@CurrentUser() user: AuthUser, @Query() query: QueryClientsDto) {
@@ -44,17 +46,29 @@ export class ClientsController {
     return this.clients.chercherDoublons(user.companyId, query, user.role !== Role.CHEF_CHANTIER);
   }
 
+  /** Before `:id`. Professional client form (web and mobile): SIRET or VAT number typed. */
+  @Roles(...BUREAU, ...SAV_EQUIPE)
+  @Get('recherche-entreprise')
+  @ApiOperation({
+    summary: 'Clients et établissements (annuaire officiel) pour un SIREN, un SIRET ou une TVA',
+  })
+  rechercherEntreprise(@CurrentUser() user: AuthUser, @Query() query: RechercheEntrepriseQueryDto) {
+    return this.clients.rechercherEntreprise(user.companyId, query.q, query.excludeId);
+  }
+
+  @Roles(...BUREAU, ...SAV_EQUIPE)
   @Get(':id')
   @ApiOperation({ summary: 'Fiche client + dernières demandes, devis et chantiers' })
   findOne(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.clients.findOne(user, id);
   }
 
+  @Roles(...BUREAU, ...SAV_EQUIPE)
   @Post()
   @ApiQuery({
     name: 'verifierDoublons',
     required: false,
-    description: 'true (mobile) : 409 CLIENT_EXISTANT si le téléphone ou l’email existe déjà',
+    description: 'true : 409 CLIENT_EXISTANT si le téléphone, l’email ou le SIRET existe déjà',
   })
   create(
     @CurrentUser() user: AuthUser,
@@ -64,6 +78,7 @@ export class ClientsController {
     return this.clients.create(user, dto, verifierDoublons ?? false);
   }
 
+  @Roles(...BUREAU, ...SAV_EQUIPE)
   @Patch(':id')
   update(
     @CurrentUser() user: AuthUser,

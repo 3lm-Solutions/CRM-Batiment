@@ -1,14 +1,17 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type AuthUser, BusinessException, paginate, parseSort, toSkipTake } from '../../../common';
 import { Prisma, Role, type TypeClient } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { type ClientCreeEvent, ClientEvents } from './clients.events';
 import {
   CLIENT_SORT_FIELDS,
   CreateClientDto,
   QueryClientsDto,
   UpdateClientDto,
 } from './dto/clients.dto';
-import { cleEmail, cleTelephone, type Correspondance } from './doublons';
+import { cleEmail, cleSiret, cleTelephone, type Correspondance } from './doublons';
+import { type EtablissementTrouve, lireAnnuaire, lireNumero } from './recherche-entreprise';
 
 const CLIENT_INCLUDE = {
   typeProjetLinks: {
@@ -42,9 +45,16 @@ export function appliquerCategorie<
   return out;
 }
 
+/** State directory of companies (free, no key): recherche-entreprises.api.gouv.fr */
+const ANNUAIRE_URL = 'https://recherche-entreprises.api.gouv.fr/search';
+const ANNUAIRE_DELAI_MS = 5_000;
+
 @Injectable()
 export class ClientsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
 
   async findAll(user: AuthUser, query: QueryClientsDto) {
     const where: Prisma.ClientWhereInput = {
@@ -138,12 +148,18 @@ export class ClientsService {
    */
   async chercherDoublons(
     companyId: number,
-    q: { telephone?: string | null; email?: string | null; excludeId?: number },
+    q: {
+      telephone?: string | null;
+      email?: string | null;
+      siret?: string | null;
+      excludeId?: number;
+    },
     complet = true,
   ) {
     const tel = cleTelephone(q.telephone);
     const email = cleEmail(q.email);
-    if (!tel && !email) return [];
+    const siret = cleSiret(q.siret);
+    if (!tel && !email && !siret) return [];
     const parTelephone = tel
       ? await this.prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
           SELECT id FROM clients
@@ -152,12 +168,22 @@ export class ClientsService {
           LIMIT 10`)
       : [];
     const idsTel = new Set(parTelephone.map((r) => r.id));
+    // Same establishment: the 14 digits of the SIRET, whatever the separators it was saved with
+    const parSiret = siret
+      ? await this.prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
+          SELECT id FROM clients
+          WHERE "companyId" = ${companyId}
+            AND regexp_replace(coalesce(siret, ''), '\D', '', 'g') = ${siret}
+          LIMIT 10`)
+      : [];
+    const idsSiret = new Set(parSiret.map((r) => r.id));
     const rows = await this.prisma.client.findMany({
       where: {
         companyId,
         ...(q.excludeId && { id: { not: q.excludeId } }),
         OR: [
           ...(idsTel.size ? [{ id: { in: [...idsTel] } }] : []),
+          ...(idsSiret.size ? [{ id: { in: [...idsSiret] } }] : []),
           ...(email ? [{ email: { equals: email, mode: 'insensitive' as const } }] : []),
         ],
       },
@@ -178,6 +204,7 @@ export class ClientsService {
       const correspondances: Correspondance[] = [];
       if (idsTel.has(c.id)) correspondances.push('TELEPHONE');
       if (email && cleEmail(mail) === email) correspondances.push('EMAIL');
+      if (idsSiret.has(c.id)) correspondances.push('SIRET');
       return { ...c, ...(complet && { telephone, email: mail }), correspondances };
     });
   }
@@ -185,18 +212,80 @@ export class ClientsService {
   /** POST /clients?verifierDoublons=true: 409 CLIENT_EXISTANT with the clients found. */
   async assertPasDeDoublon(
     companyId: number,
-    q: { telephone?: string | null; email?: string | null },
+    q: { telephone?: string | null; email?: string | null; siret?: string | null },
     complet = true,
   ): Promise<void> {
     const doublons = await this.chercherDoublons(companyId, q, complet);
     if (doublons.length) {
       throw new BusinessException(
         'CLIENT_EXISTANT',
-        'Un client avec ce téléphone ou cet email existe déjà. Ouvrez sa fiche, ou créez quand même.',
+        'Un client avec ce téléphone, cet email ou ce SIRET existe déjà. Ouvrez sa fiche, ou créez quand même.',
         HttpStatus.CONFLICT,
         { doublons },
       );
     }
+  }
+
+  /**
+   * GET /clients/recherche-entreprise: our clients with this SIRET (same establishment) or this
+   * SIREN / VAT number (same company), and the establishments of the State directory. The
+   * directory gets 5 s: after that, or on any failure, our clients come back alone.
+   */
+  async rechercherEntreprise(companyId: number, q: string, excludeId?: number) {
+    const numero = lireNumero(q);
+    if (!numero) {
+      throw new BusinessException(
+        'NUMERO_INVALIDE',
+        'Tapez un SIREN (9 chiffres), un SIRET (14 chiffres) ou un numéro de TVA français.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const ids = await this.prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
+      SELECT id FROM clients
+      WHERE "companyId" = ${companyId}
+        AND (regexp_replace(coalesce(siret, ''), '\D', '', 'g') LIKE ${numero.siren + '%'}
+          OR upper(regexp_replace(coalesce("tvaIntracom", ''), '[\s.-]', '', 'g')) = ${numero.tva})
+      LIMIT 10`);
+    const trouves = await this.prisma.client.findMany({
+      where: { companyId, id: { in: ids.map((r) => r.id), ...(excludeId && { not: excludeId }) } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        nom: true,
+        prenom: true,
+        siret: true,
+        tvaIntracom: true,
+        adresseClient: true,
+        source: true,
+      },
+    });
+    const clients = trouves
+      .map((c) => ({
+        ...c,
+        correspondance:
+          numero.siret && cleSiret(c.siret) === numero.siret
+            ? ('ETABLISSEMENT' as const)
+            : ('ENTREPRISE' as const),
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.correspondance === 'ETABLISSEMENT') -
+          Number(a.correspondance === 'ETABLISSEMENT'),
+      );
+
+    let etablissements: EtablissementTrouve[] = [];
+    let annuaire: 'OK' | 'INDISPONIBLE' = 'OK';
+    try {
+      const rep = await fetch(
+        `${ANNUAIRE_URL}?q=${numero.siret ?? numero.siren}&page=1&per_page=1`,
+        { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(ANNUAIRE_DELAI_MS) },
+      );
+      if (!rep.ok) throw new Error(`annuaire ${rep.status}`);
+      etablissements = lireAnnuaire(await rep.json(), numero);
+    } catch {
+      annuaire = 'INDISPONIBLE';
+    }
+    return { numero, annuaire, clients, etablissements };
   }
 
   async create(user: AuthUser, dto: CreateClientDto, verifierDoublons = false) {
@@ -221,6 +310,12 @@ export class ClientsService {
       },
       include: CLIENT_INCLUDE,
     });
+    // His online space is opened (and emailed) right away when he has an email
+    this.events.emit(ClientEvents.CREE, {
+      companyId: user.companyId,
+      clientId: client.id,
+      userId: user.id,
+    } satisfies ClientCreeEvent);
     return toResponse(client);
   }
 

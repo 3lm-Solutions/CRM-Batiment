@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PaginatedResponse } from '@/shared';
 import { api } from '@/lib/api';
+import { numeroCherchable, type RechercheEntreprise } from './recherche-entreprise';
 
 export const LEAD_SOURCES = {
   CHATBOT: 'Chatbot',
@@ -49,6 +50,8 @@ export interface Client {
   contactFonction: string | null;
   email: string | null;
   telephone: string | null;
+  canalPrefere?: 'EMAIL' | 'WHATSAPP' | 'EMAIL_WHATSAPP';
+  consentementWhatsapp?: boolean;
   adresseClient: string | null;
   adresseChantier: string | null;
   source: LeadSource;
@@ -80,6 +83,8 @@ export interface ClientInput {
   contactFonction: string | null;
   email: string | null;
   telephone: string | null;
+  canalPrefere?: 'EMAIL' | 'WHATSAPP' | 'EMAIL_WHATSAPP';
+  consentementWhatsapp?: boolean;
   adresseClient: string | null;
   adresseChantier: string | null;
   source: LeadSource;
@@ -121,8 +126,11 @@ export const useTypesProjet = () =>
 export function useSaveClient() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...body }: ClientInput) =>
-      id ? (await api.patch<Client>(`/clients/${id}`, body)).data : (await api.post<Client>('/clients', body)).data,
+    // verifierDoublons (creation only): 409 CLIENT_EXISTANT when the phone, email or SIRET is already used
+    mutationFn: async ({ id, verifierDoublons, ...body }: ClientInput & { verifierDoublons?: boolean }) =>
+      id
+        ? (await api.patch<Client>(`/clients/${id}`, body)).data
+        : (await api.post<Client>('/clients', body, { params: verifierDoublons ? { verifierDoublons: true } : undefined })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['clients'] }),
   });
 }
@@ -144,5 +152,32 @@ export function useClientAction() {
       else await api.post(`/clients/${id}/${action}`);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['clients'] }),
+  });
+}
+
+/** A product (catalogue prestation) installed at a client, and who made it. */
+export interface ClientProduit {
+  id: number;
+  prestation: { id: number; nom: string };
+  sousTraitant: { id: number; nom: string } | null;
+  chantier: { id: number; reference: string; adresse: string } | null;
+}
+
+export const useClientProduits = (clientId: number | null | undefined) =>
+  useQuery({
+    queryKey: ['clients', clientId, 'produits'],
+    enabled: !!clientId,
+    queryFn: async () => (await api.get<ClientProduit[]>(`/clients/${clientId}/produits`)).data,
+  });
+
+/** Our clients and the directory's establishments for a SIREN, SIRET or VAT number (pro form). */
+export function useRechercheEntreprise(q: string, excludeId?: number) {
+  return useQuery({
+    queryKey: ['clients', 'recherche-entreprise', q, excludeId],
+    queryFn: async () =>
+      (await api.get<RechercheEntreprise>('/clients/recherche-entreprise', { params: { q, excludeId } })).data,
+    enabled: numeroCherchable(q),
+    staleTime: 60_000,
+    retry: false,
   });
 }
