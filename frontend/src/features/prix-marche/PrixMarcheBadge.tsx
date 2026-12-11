@@ -1,18 +1,7 @@
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { formatEuros } from '@/lib/format';
-import { SOURCES_PRIX, type PositionPrix, type PrixMarche } from './api';
-
-const fourchette = (m: PrixMarche) => (m.basse === m.haute ? formatEuros(m.basse) : `${formatEuros(m.basse)} – ${formatEuros(m.haute)}`);
-
-/** Explanation shown on hover: where the figures come from. */
-export function titrePrixMarche(m: PrixMarche, periodeMois?: number): string {
-  const origine = m.source === 'BAREME'
-    ? `Barème importé${m.bareme?.source ? ` (${m.bareme.source})` : ''}${m.nombre ? ` — seulement ${m.nombre} prix récent(s) dans vos devis` : ''}`
-    : `${m.nombre} ${m.source === 'DEVIS' ? 'devis signé(s)' : 'commande(s) fournisseur'}${periodeMois ? ` sur ${periodeMois} mois` : ''}`;
-  const tendance = m.tendancePctAn !== null ? ` · tendance ${m.tendancePctAn > 0 ? '+' : ''}${String(m.tendancePctAn).replace('.', ',')} %/an` : '';
-  return `${origine}${m.mediane !== null ? ` · médiane ${formatEuros(m.mediane)}` : ''}${tendance}`;
-}
+import { type PositionPrix, type PrixMarche } from './api';
+import { fourchettePrix as fourchette, titrePrixMarche } from './format';
 
 /**
  * « Marché : 40 € – 60 € » under a price; orange when the price is out of the usual range
@@ -35,6 +24,3 @@ export function PrixMarcheBadge({ marche, position, periodeMois, className }: { 
 }
 
 const m = (marche: PrixMarche) => (marche.source === 'BAREME' ? 'barème' : `${marche.nombre} ${marche.source === 'DEVIS' ? 'devis' : 'cmd'}`);
-
-export const libelleSource = (s: PrixMarche['source']) => SOURCES_PRIX[s];
-export { fourchette as fourchettePrix };

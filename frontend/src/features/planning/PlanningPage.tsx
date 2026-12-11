@@ -69,8 +69,8 @@ export function PlanningPage() {
     chantierId: chantierId ? Number(chantierId) : undefined,
     userId: userId ? Number(userId) : undefined,
   });
-  const taches = planning.data?.taches ?? [];
-  const indispos = planning.data?.indisponibilites ?? [];
+  const taches = useMemo(() => planning.data?.taches ?? [], [planning.data]);
+  const indispos = useMemo(() => planning.data?.indisponibilites ?? [], [planning.data]);
 
   const deplacer = (sens: number) => setRef((r) => (vue === 'semaine' ? ajouterJours(r, 7 * sens) : new Date(r.getFullYear(), r.getMonth() + sens, 1)));
   const titre =

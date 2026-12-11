@@ -2,6 +2,7 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { SavMiniList } from '../sav/SavMiniList';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorState, Loading, PageHeader, Select, StatusBadge, Tabs } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { fullName } from '@/lib/format';
@@ -13,7 +14,7 @@ import { AssurancesSection, ContratsSection, DisponibilitesSection, NotationsSec
 import { Note } from './SousTraitantsPage';
 import { SousTraitantFormModal } from './SousTraitantFormModal';
 
-type Tab = 'assurances' | 'contrats' | 'paiements' | 'heures' | 'disponibilites' | 'notations';
+type Tab = 'assurances' | 'contrats' | 'paiements' | 'heures' | 'disponibilites' | 'notations' | 'sav';
 
 /** Links the company record to a SOUS_TRAITANT login: that account then sees this dossier's job sites in its portal. */
 function CompteCard({ st, canWrite }: { st: SousTraitant; canWrite: boolean }) {
@@ -129,6 +130,7 @@ export function SousTraitantDetailPage() {
               { value: 'heures', label: 'Heures' },
               { value: 'disponibilites', label: 'Disponibilités' },
               { value: 'notations', label: `Évaluations (${s.notations.length})` },
+              { value: 'sav', label: 'SAV' },
             ]}
           />
           {tab === 'assurances' && <AssurancesSection st={s} canWrite={isAdmin} />}
@@ -136,6 +138,7 @@ export function SousTraitantDetailPage() {
           {tab === 'paiements' && seesAmounts && <PaiementsSection st={s} canWrite={isAdmin} />}
           {tab === 'heures' && <HeuresSection sousTraitantId={s.id} />}
           {tab === 'disponibilites' && <DisponibilitesSection st={s} canWrite={isAdmin} />}
+          {tab === 'sav' && <Card><SavMiniList base="/sav" filtre={{ sousTraitantId: s.id }} /></Card>}
           {tab === 'notations' && <NotationsSection st={s} canRate={hasRole('ADMIN', 'CHEF_CHANTIER')} canDelete={isAdmin} />}
         </div>
       </div>

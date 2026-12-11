@@ -1,21 +1,9 @@
 import { MessageCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import { ChatWidget } from './ChatWidget';
-
-/** Any button of the page can open the assistant: `openChat()` (e.g. "Estimer mes travaux"). */
-const OPEN_EVENT = 'crm:open-chat';
-// eslint-disable-next-line react-refresh/only-export-components
-export const openChat = () => window.dispatchEvent(new Event(OPEN_EVENT));
+import { OPEN_EVENT, useChatCompanyId } from './chat-ouverture';
 
 const TEASER_KEY = 'crm.chat.teaser-ferme';
-
-/** Company of the public chatbot: `?entreprise=` in the URL, else VITE_CHATBOT_COMPANY_ID, else 1. */
-export function useChatCompanyId() {
-  const { search } = useLocation();
-  const fromUrl = Number(new URLSearchParams(search).get('entreprise'));
-  return fromUrl > 0 ? fromUrl : Number(import.meta.env.VITE_CHATBOT_COMPANY_ID) || 1;
-}
 
 /**
  * Floating bubble (bottom-right) that opens the chatbot; full screen on phones.

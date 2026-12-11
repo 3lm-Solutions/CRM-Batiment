@@ -1,11 +1,13 @@
 import { Camera, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { shrinkImage } from '@/lib/images';
 import { MAX_PHOTOS_ENVOI, PHOTO_MOMENTS, useEnvoyerPhotos, type PhotoMoment } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
+import { useApercus } from '@/lib/useApercus';
 
 const IMAGES = 'image/jpeg,image/png,image/webp';
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -30,23 +32,18 @@ export function PhotosJourModal({
   const [date, setDate] = useState(aujourdhui());
   const [commentaire, setCommentaire] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
   const [preparation, setPreparation] = useState(false);
 
-  useEffect(() => {
+  useSurChangement([open, tache?.id], () => {
     if (!open) return;
     setMoment('AVANT');
     setSousTache('');
     setDate(aujourdhui());
     setCommentaire('');
     setPhotos([]);
-  }, [open, tache?.id]);
+  });
 
-  useEffect(() => {
-    const urls = photos.map((p) => URL.createObjectURL(p));
-    setPreviews(urls);
-    return () => urls.forEach((u) => URL.revokeObjectURL(u));
-  }, [photos]);
+  const previews = useApercus(photos);
 
   const ajouter = async (files: FileList | null) => {
     if (!files?.length) return;

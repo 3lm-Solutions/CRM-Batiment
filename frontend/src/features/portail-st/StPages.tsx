@@ -1,5 +1,5 @@
 import { ArrowLeft, Camera, ClipboardCheck, NotebookPen, ExternalLink, FileText, HardHat, MessageSquareWarning, Phone, ShieldAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Loading, PageHeader, Pagination, Progress, Stat, StatusBadge } from '@/components/ui';
@@ -12,6 +12,7 @@ import { useAvancerTache, useCocherChecklist, useStChantier, useStChantiers, use
 import { RapportForm } from './RapportForm';
 import { MesPhotosCard } from '../photos/MesPhotosCard';
 import { PhotosJourModal } from '../photos/PhotosJourModal';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 // ── tableau de bord ───────────────────────────────────────────────────────
 
@@ -106,9 +107,9 @@ function TacheRow({ tache, chantierId, editable, onReport, onPhotos }: { tache: 
   const cocher = useCocherChecklist(chantierId);
   const checklist = tache.checklist ?? [];
   const [value, setValue] = useState(tache.avancement);
-  useEffect(() => {
+  useSurChangement([tache.avancement], () => {
     setValue(tache.avancement);
-  }, [tache.avancement]);
+  });
   const dirty = value !== tache.avancement;
   const save = (patch: { avancement?: number; statut?: 'BLOQUEE' | 'EN_COURS' }) =>
     avancer.mutate({ id: tache.id, ...patch }, { onSuccess: () => toast.success('Avancement enregistré'), onError: (e) => { toast.error(errorMessage(e)); setValue(tache.avancement); } });

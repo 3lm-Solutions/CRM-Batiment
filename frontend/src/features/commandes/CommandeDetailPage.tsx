@@ -1,5 +1,5 @@
 import { ArrowLeft, PackageCheck, Printer, Send, Truck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button, Card, CardHeader, ConfirmDialog, ErrorState, Input, Loading, Modal, PageHeader, StatusBadge, Textarea } from '@/components/ui';
@@ -18,15 +18,16 @@ import {
   type Commande,
   type CommandeAction,
 } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 function ReceptionModal({ open, onClose, commande }: { open: boolean; onClose: () => void; commande: Commande }) {
   const reception = useReception(commande.id);
   const [qty, setQty] = useState<Record<number, string>>({});
   const [notes, setNotes] = useState('');
-  useEffect(() => {
+  useSurChangement([open, commande], () => {
     // Prefilled with what is still expected: a complete delivery is one click
     if (open) setQty(Object.fromEntries(commande.lignes.map((l) => [l.id, String(resteARecevoir(l))])));
-  }, [open, commande]);
+  });
 
   const lignes = commande.lignes
     .map((l) => ({ ligneId: l.id, quantite: Number(qty[l.id] || 0) }))
@@ -105,12 +106,12 @@ function EditCommandeModal({ open, onClose, commande }: { open: boolean; onClose
   const [date, setDate] = useState('');
   const [notes, setNotes] = useState('');
   const [qty, setQty] = useState<Record<number, string>>({});
-  useEffect(() => {
+  useSurChangement([open, commande], () => {
     if (!open) return;
     setDate(toDateInput(commande.dateLivraisonPrevue));
     setNotes(commande.notes ?? '');
     setQty(Object.fromEntries(commande.lignes.map((l) => [l.id, String(l.quantite)])));
-  }, [open, commande]);
+  });
 
   const changed = commande.lignes.filter((l) => Number(qty[l.id]) !== l.quantite);
   const invalid = commande.lignes.some((l) => !(Number(qty[l.id]) > 0));

@@ -9,6 +9,7 @@ import { useAuth } from '../auth/auth-context';
 import { LEAD_SOURCE_OPTIONS, LEAD_SOURCES, type LeadSource } from '../clients/api';
 import { ClientPicker } from '../devis/ClientPicker';
 import { useCreateDemande, useDeleteDemande, useDemandeAction, useDemandes, useUpdateDemande, type Demande, type DemandeAction, type DemandesQuery, type DemandeStatut } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const TABS: { value: string; label: string; statuts?: DemandeStatut[] }[] = [
   { value: 'open', label: 'À traiter', statuts: ['NOUVEAU', 'EN_COURS', 'QUALIFIE'] },
@@ -67,11 +68,13 @@ function EditDemandeModal({ demande, onClose }: { demande: Demande | null; onClo
   const update = useUpdateDemande();
   const [description, setDescription] = useState('');
   const [source, setSource] = useState<LeadSource>('AUTRE');
-  useEffect(() => {
+  useSurChangement([demande], () => {
     if (!demande) return;
-    update.reset();
     setDescription(demande.description);
     setSource(demande.source);
+  });
+  useEffect(() => {
+    if (demande) update.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demande]);
   return (

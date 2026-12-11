@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Input, Modal, Select, statusOptions, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
@@ -6,6 +6,7 @@ import { fromDateInput, fullName, toDateInput } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useUserOptions } from '../users/api';
 import { useSaveTache, type Tache, type TacheStatut } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 export function TacheModal({ open, onClose, chantierId, tache }: { open: boolean; onClose: () => void; chantierId: number; tache?: Tache }) {
   const save = useSaveTache(chantierId);
@@ -28,7 +29,7 @@ export function TacheModal({ open, onClose, chantierId, tache }: { open: boolean
   const [commentaire, setCommentaire] = useState('');
   const [assignees, setAssignees] = useState<number[]>([]);
 
-  useEffect(() => {
+  useSurChangement([open, tache], () => {
     if (!open) return;
     setLibelle(tache?.libelle ?? '');
     setDescription(tache?.description ?? '');
@@ -38,7 +39,7 @@ export function TacheModal({ open, onClose, chantierId, tache }: { open: boolean
     setDateFin(toDateInput(tache?.dateFin));
     setCommentaire(tache?.commentaire ?? '');
     setAssignees(tache?.affectations.map((a) => a.userId).filter((id): id is number => id !== null) ?? []);
-  }, [open, tache]);
+  });
 
   const invalidDates = Boolean(dateDebut && dateFin && dateFin < dateDebut);
   const toggle = (id: number) => setAssignees((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));

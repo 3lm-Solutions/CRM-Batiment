@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -9,6 +9,7 @@ import { fullName } from '@/lib/format';
 import { usePortalAccounts } from '../users/api';
 import { useSaveSousTraitant, useSousTraitants, type SousTraitant, type SousTraitantStatut } from './api';
 import { zPhone } from '@/lib/validation';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const schema = z.object({
   nom: z.string().trim().min(1, 'Obligatoire'),
@@ -46,9 +47,9 @@ export function SousTraitantFormModal({ open, onClose, sousTraitant, onSaved }: 
   const tous = useSousTraitants({ page: 1, limit: 100 }, open && creating);
   const lieA = new Map((tous.data?.data ?? []).filter((x) => x.userId).map((x) => [x.userId!, x.nom]));
   const [compte, setCompte] = useState('');
-  useEffect(() => {
+  useSurChangement([open], () => {
     if (open) setCompte('');
-  }, [open]);
+  });
   const pickAccount = (id: string) => {
     if (id && lieA.has(Number(id))) {
       toast.error(`Ce compte est déjà lié à « ${lieA.get(Number(id))} ». Choisissez-en un autre.`);

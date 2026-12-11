@@ -1,12 +1,11 @@
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 /** Debounced search box (300 ms): avoids one request per keystroke. */
 export function SearchInput({ value, onChange, placeholder = 'Rechercher…' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
+  useSurChangement([value], () => setDraft(value));
   useEffect(() => {
     const t = setTimeout(() => draft !== value && onChange(draft), 300);
     return () => clearTimeout(t);

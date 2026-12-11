@@ -1,5 +1,5 @@
 import { ArrowLeft, Camera, Eye, Lightbulb, SearchX, Sparkles, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Modal, Tabs, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
@@ -10,6 +10,7 @@ import { ajouterTexte } from '@/components/voice/useEnregistrement';
 import { BoutonDictee } from '@/components/voice/BoutonDictee';
 import { PrixMarcheBadge } from '../prix-marche/PrixMarcheBadge';
 import { MAX_PHOTOS_IA, useAppliquerIa, useProposerIa, useProposerPhotoIa, useTranscrireIa, type AnalysePhoto, type LigneProposee, type PropositionIa } from './api';
+import { useApercus } from '@/lib/useApercus';
 
 type Mode = 'texte' | 'photo';
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -22,14 +23,9 @@ const QUALITE: Record<AnalysePhoto['qualitePhoto'], { label: string; tone: 'gree
 /** 1 to 3 photos, shrunk in the browser before sending; previews with « remove ». */
 function PhotoPicker({ photos, onChange, disabled }: { photos: File[]; onChange: (p: File[]) => void; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const [urls, setUrls] = useState<string[]>([]);
+  const urls = useApercus(photos);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const u = photos.map((p) => URL.createObjectURL(p));
-    setUrls(u);
-    return () => u.forEach((x) => URL.revokeObjectURL(x));
-  }, [photos]);
 
   const add = async (list: FileList | null) => {
     setError(null);

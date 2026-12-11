@@ -1,5 +1,5 @@
 import { Copy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button, Card, DataTable, ErrorState, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatusBadge, Tabs, Textarea } from '@/components/ui';
@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/api';
 import { formatDate, formatDateTime, fullName } from '@/lib/format';
 import { useUserOptions } from '../users/api';
 import { useDemoAction, useDemoRequest, useDemoRequests, useUpdateDemo, type DemoAction, type DemoRequest, type DemoStatut } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const TABS: { value: string; label: string; statuts?: DemoStatut[] }[] = [
   { value: 'todo', label: 'À traiter', statuts: ['PENDING', 'CONTACTED', 'SCHEDULED'] },
@@ -29,12 +30,12 @@ function DemoModal({ demo, onClose }: { demo: DemoRequest | null; onClose: () =>
   const [assignee, setAssignee] = useState('');
   const [dateDemo, setDateDemo] = useState('');
   const [planning, setPlanning] = useState(false);
-  useEffect(() => {
+  useSurChangement([demo], () => {
     setNotes(demo?.notes ?? '');
     setAssignee(demo?.assignedTo ? String(demo.assignedTo.id) : '');
     setDateDemo('');
     setPlanning(false);
-  }, [demo]);
+  });
   if (!demo) return null;
   const onError = (e: unknown) => toast.error(errorMessage(e));
   const run = (a: DemoAction) => {

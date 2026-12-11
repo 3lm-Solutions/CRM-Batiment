@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui';
@@ -154,7 +154,7 @@ export function PrestationModal({ open, onClose, prestation }: { open: boolean; 
     },
   });
   const e = form.formState.errors;
-  const categorieId = Number(form.watch('categorieId'));
+  const categorieId = Number(useWatch({ control: form.control, name: 'categorieId' }));
   const sousCategories = categories.data?.find((c) => c.id === categorieId)?.sousCategories ?? [];
   const submit = form.handleSubmit((v) =>
     save.mutate({ id: prestation?.id, ...v, description: v.description || null }, {

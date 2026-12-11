@@ -1,5 +1,5 @@
 import { Link2, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui';
@@ -10,6 +10,7 @@ import { useAuth } from '../auth/auth-context';
 import { useChantiers } from '../chantiers/api';
 import { RattacherMateriauxModal } from '../fournisseurs/MateriauxPicker';
 import { useCreateCommande } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 interface Row {
   key: number;
@@ -43,14 +44,14 @@ export function NouvelleCommandeModal({ open, onClose }: { open: boolean; onClos
   const materiaux = useMateriaux({ page: 1, limit: 100, actif: 'true', fournisseurId: fournisseurId ? Number(fournisseurId) : undefined });
   const options = fournisseurId ? (materiaux.data?.data ?? []) : [];
 
-  useEffect(() => {
+  useSurChangement([open], () => {
     if (!open) return;
     setFournisseurId('');
     setChantierId('');
     setDateLivraison('');
     setNotes('');
     setRows([emptyRow()]);
-  }, [open]);
+  });
 
   const lignes = rows
     .filter((r) => r.materiauId && Number(r.quantite) > 0)

@@ -24,7 +24,8 @@ import { Link } from 'react-router-dom';
 import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { useDarkMode } from '@/lib/theme';
-import { ChatLauncher, openChat } from '../assistant/ChatLauncher';
+import { ChatLauncher } from '../assistant/ChatLauncher';
+import { openChat } from '../assistant/chat-ouverture';
 import { DEMO_URL, useDemoInfo } from '../demo/sandbox';
 
 const FEATURES: { icon: LucideIcon; title: string; description: string; color: string }[] = [

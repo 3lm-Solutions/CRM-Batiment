@@ -1,11 +1,12 @@
 import { CheckCircle2, EyeOff } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, ErrorState, Loading, Modal, Select, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { fullName } from '@/lib/format';
 import { PHOTO_STATUTS, useDecisionPhotos, usePhotosChantier, type PhotosFiltres, type PhotoStatut } from './api';
 import { PhotosFrise } from './PhotosFrise';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 type TacheOption = { id: number; libelle: string; checklist?: { id: number; libelle: string }[] };
 
@@ -24,15 +25,15 @@ export function SuiviPhotosCard({ chantierId, taches, canValidate }: { chantierI
 
   // Nothing pending on first load: show everything rather than an empty list
   const [initialise, setInitialise] = useState(false);
-  useEffect(() => {
+  useSurChangement([initialise, photos.data, filtres.statut], () => {
     if (initialise || !photos.data) return;
     setInitialise(true);
     if (photos.data.totaux.enAttente === 0 && filtres.statut === 'EN_ATTENTE') setFiltres((f) => ({ ...f, statut: undefined }));
-  }, [initialise, photos.data, filtres.statut]);
+  });
 
   // A selection never keeps photos that are no longer listed
   const visibles = useMemo(() => new Set((photos.data?.data ?? []).map((p) => p.id)), [photos.data]);
-  useEffect(() => setSelection((s) => new Set([...s].filter((id) => visibles.has(id)))), [visibles]);
+  useSurChangement([visibles], () => setSelection((s) => new Set([...s].filter((id) => visibles.has(id)))));
 
   const tache = taches.find((t) => t.id === filtres.tacheId);
   const toggle = (id: number) => setSelection((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });

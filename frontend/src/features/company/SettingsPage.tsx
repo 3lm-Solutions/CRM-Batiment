@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { BellRing, Building2, Calculator, ImageUp, Landmark, LifeBuoy, Play, Settings, Trash2, TrendingUp } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button, Card, CardHeader, ErrorState, Input, Loading, PageHeader } from '@/components/ui';
@@ -13,6 +13,7 @@ import type { CompanySettings } from '@/shared';
 import { epcPayload, formatIban } from '@/lib/epc';
 import { QrCode } from '@/components/QrCode';
 import { type RelancesReglages, useExecuterRelances, useRelancesReglages, useUpdateRelancesReglages } from '../relances/api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 /** « 7, 14 » → [7, 14]; null if not 1 to 4 whole numbers within [min, max]. */
 function parseJours(text: string, min: number, max: number): number[] | null {
@@ -39,10 +40,10 @@ function BanqueCard({ company }: { company: Company }) {
   const save = useUpdateCompany();
   const [iban, setIban] = useState(company.iban ? formatIban(company.iban) : '');
   const [bic, setBic] = useState(company.bic ?? '');
-  useEffect(() => {
+  useSurChangement([company.iban, company.bic], () => {
     setIban(company.iban ? formatIban(company.iban) : '');
     setBic(company.bic ?? '');
-  }, [company.iban, company.bic]);
+  });
   const ibanErr = iban.trim() && !ibanValide(iban) ? 'IBAN invalide (vérifiez les chiffres)' : undefined;
   const bicErr = bic.trim() && !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic.trim().toUpperCase()) ? '8 ou 11 caractères, ex. BNPAFRPPXXX' : undefined;
   const exemple = iban.trim() && !ibanErr ? epcPayload({ beneficiaire: company.nom, iban, bic, montant: 100, libelle: 'Exemple' }) : null;
@@ -97,10 +98,10 @@ function RelancesForm({ reglages }: { reglages: RelancesReglages }) {
   const run = useExecuterRelances();
   const [devis, setDevis] = useState(reglages.relanceDevisJours.join(', '));
   const [factures, setFactures] = useState(reglages.relanceFactureJours.join(', '));
-  useEffect(() => {
+  useSurChangement([reglages], () => {
     setDevis(reglages.relanceDevisJours.join(', '));
     setFactures(reglages.relanceFactureJours.join(', '));
-  }, [reglages]);
+  });
 
   const devisJours = parseJours(devis, 1, 120);
   const factureJours = parseJours(factures, 0, 180);
@@ -295,7 +296,7 @@ function SettingsCard({ settings }: { settings: CompanySettings }) {
     },
   });
   const e = form.formState.errors;
-  const acompte = Number(form.watch('acomptePercentDefault')) || 0;
+  const acompte = Number(useWatch({ control: form.control, name: 'acomptePercentDefault' })) || 0;
   const submit = form.handleSubmit((v) => save.mutate(v, { onSuccess: () => toast.success('Réglages enregistrés') }));
   return (
     <Card>
@@ -330,7 +331,7 @@ const DUREES_SAV = [
 function SavCard({ settings }: { settings: CompanySettings }) {
   const save = useUpdateCompanySettings();
   const [mois, setMois] = useState(String(settings.savDureeMois));
-  useEffect(() => setMois(String(settings.savDureeMois)), [settings.savDureeMois]);
+  useSurChangement([settings.savDureeMois], () => setMois(String(settings.savDureeMois)));
   const n = Number(mois);
   const valide = Number.isInteger(n) && n >= 0 && n <= 120;
   const preset = DUREES_SAV.some((d) => d.value === mois);

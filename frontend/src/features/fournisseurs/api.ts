@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PaginatedResponse } from '@/shared';
 import { api } from '@/lib/api';
+import type { Materiau } from '../catalogue/api';
 
 export interface Fournisseur {
   id: number;
@@ -69,3 +70,23 @@ export const useDeleteFournisseur = () => useFournisseurWrite(async (id: number)
 
 export const useLierCompteFournisseur = () =>
   useFournisseurWrite(async ({ id, userId }: { id: number; userId: number | null }) => (await api.put<Fournisseur>(`/fournisseurs/${id}/compte`, { userId })).data);
+
+/** Active materials of the catalogue, searched by name (100 at a time). */
+export function useMateriauxRecherche(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['catalogue', 'materiaux', 'picker', search],
+    enabled,
+    queryFn: async () =>
+      (await api.get<PaginatedResponse<Materiau>>('/catalogue/materiaux', { params: { page: 1, limit: 100, actif: true, search: search || undefined } })).data.data,
+  });
+}
+
+/** The materials a supplier currently supplies (to prefill the picker). */
+export function useMateriauxDuFournisseur(fournisseurId: number | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['catalogue', 'materiaux', 'fournisseur', fournisseurId],
+    enabled: enabled && !!fournisseurId,
+    queryFn: async () =>
+      (await api.get<PaginatedResponse<Materiau>>('/catalogue/materiaux', { params: { page: 1, limit: 100, fournisseurId } })).data.data,
+  });
+}

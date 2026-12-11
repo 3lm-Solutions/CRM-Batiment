@@ -89,7 +89,8 @@ export function ChatWidget({ companyId, onClose, className }: { companyId: numbe
   const [messages, setMessages] = useState<Msg[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [input, setInput] = useState('');
-  const [pending, setPending] = useState(false);
+  // Busy from the start: the conversation is resumed or started on mount
+  const [pending, setPending] = useState(true);
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null);
   const [form, setForm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -100,24 +101,29 @@ export function ChatWidget({ companyId, onClose, className }: { companyId: numbe
   // « Réessayer » calls the latest `begin` (a function cannot name itself inside its own useCallback)
   const beginRef = useRef<() => Promise<void>>(async () => undefined);
 
+  // Opens a conversation (pending is already on)
+  const demarrer = useCallback(
+    () =>
+      chatApi
+        .start(companyId)
+        .then((s) => {
+          const ref = { sessionId: s.sessionId, token: s.token };
+          store.set(companyId, ref);
+          setSession(ref);
+          setEntreprise(s.entreprise);
+          setMessages([{ id: uid(), role: 'assistant', contenu: s.message }]);
+          setSuggestions(s.suggestions);
+          setEnregistre(false);
+        })
+        .catch((e: unknown) => setError({ text: errorMessage(e), retry: () => void beginRef.current() }))
+        .finally(() => setPending(false)),
+    [companyId],
+  );
   const begin = useCallback(async () => {
     setPending(true);
     setError(null);
-    try {
-      const s = await chatApi.start(companyId);
-      const ref = { sessionId: s.sessionId, token: s.token };
-      store.set(companyId, ref);
-      setSession(ref);
-      setEntreprise(s.entreprise);
-      setMessages([{ id: uid(), role: 'assistant', contenu: s.message }]);
-      setSuggestions(s.suggestions);
-      setEnregistre(false);
-    } catch (e) {
-      setError({ text: errorMessage(e), retry: () => void beginRef.current() });
-    } finally {
-      setPending(false);
-    }
-  }, [companyId]);
+    await demarrer();
+  }, [demarrer]);
   useEffect(() => {
     beginRef.current = begin;
   }, [begin]);
@@ -128,11 +134,10 @@ export function ChatWidget({ companyId, onClose, className }: { companyId: numbe
     started.current = true;
     const saved = store.get(companyId);
     if (!saved) {
-      void begin();
+      void demarrer();
       return;
     }
     let cancelled = false;
-    setPending(true);
     chatApi
       .history(saved)
       .then((h) => {
@@ -144,14 +149,14 @@ export function ChatWidget({ companyId, onClose, className }: { companyId: numbe
       .catch(() => {
         // Expired or unknown conversation: start a new one silently
         store.set(companyId, null);
-        if (!cancelled) void begin();
+        if (!cancelled) void demarrer();
       })
       .finally(() => !cancelled && setPending(false));
     return () => {
       cancelled = true;
       started.current = false;
     };
-  }, [companyId, begin]);
+  }, [companyId, demarrer]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });

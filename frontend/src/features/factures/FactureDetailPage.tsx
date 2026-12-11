@@ -1,5 +1,5 @@
 import { ArrowLeft, Mail, Pencil, Plus, Printer, Send, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorState, Input, Loading, Modal, StatusBadge, Textarea } from '@/components/ui';
@@ -25,6 +25,7 @@ import {
   type Facture,
   type FactureLigne,
 } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 function LigneModal({ open, onClose, facture, ligne }: { open: boolean; onClose: () => void; facture: Facture; ligne?: FactureLigne }) {
   const save = useSaveFactureLigne(facture.id);
@@ -32,13 +33,13 @@ function LigneModal({ open, onClose, facture, ligne }: { open: boolean; onClose:
   const [quantite, setQuantite] = useState('1');
   const [unite, setUnite] = useState('FORFAIT');
   const [prix, setPrix] = useState('');
-  useEffect(() => {
+  useSurChangement([open, ligne], () => {
     if (!open) return;
     setDescription(ligne?.description ?? '');
     setQuantite(String(ligne?.quantite ?? 1));
     setUnite(ligne?.unite ?? 'FORFAIT');
     setPrix(ligne ? String(ligne.prixUnitaireHT) : '');
-  }, [open, ligne]);
+  });
 
   const q = Number(quantite);
   const p = Number(prix);
@@ -86,13 +87,13 @@ function ConditionsModal({ open, onClose, facture }: { open: boolean; onClose: (
   const [conditions, setConditions] = useState('');
   const [communication, setCommunication] = useState('');
   const [notes, setNotes] = useState('');
-  useEffect(() => {
+  useSurChangement([open, facture], () => {
     if (!open) return;
     setEcheance(toDateInput(facture.dateEcheance));
     setConditions(facture.conditionsPaiement ?? '');
     setCommunication(facture.communicationPaiement ?? '');
     setNotes(facture.notesLegales ?? '');
-  }, [open, facture]);
+  });
 
   return (
     <Modal

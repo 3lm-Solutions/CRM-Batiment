@@ -7,7 +7,7 @@ import { errorMessage } from '@/lib/api';
 import { formatDateTime, formatEuros, formatUnite, fullName } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
 import { telechargerModele, useBareme, useImporterBareme, usePrixMarche, useViderBareme, type PrixMarche, type PrixMarcheItem, type PrixMarcheQuery, type ResultatImport } from './api';
-import { fourchettePrix, libelleSource, titrePrixMarche } from './PrixMarcheBadge';
+import { fourchettePrix, libelleSource, titrePrixMarche } from './format';
 
 const TONE = { DEVIS: 'green', COMMANDES: 'blue', BAREME: 'violet' } as const;
 

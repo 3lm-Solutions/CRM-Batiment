@@ -1,22 +1,41 @@
-import { Globe, Plus } from 'lucide-react';
+import { BarChart3, Download, Globe, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { errorMessage } from '@/lib/api';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, DataTable, ErrorState, PageHeader, Pagination, SearchInput, Select, statusOptions, StatusBadge, Tabs } from '@/components/ui';
 import { formatDate, fullName } from '@/lib/format';
-import { SAV_CATEGORIES, useSavTickets, type SavCategorie, type SavPriorite, type SavQuery, type SavStatut } from './api';
+import { exporterSavCsv, joursDeRetard, SAV_CATEGORIES, SAV_TERMINE, useSavTickets, type SavCategorie, type SavPriorite, type SavQuery, type SavStatut } from './api';
 import { SavFormModal } from './SavFormModal';
 
-const TABS: { value: string; label: string; statuts?: SavStatut[] }[] = [
-  { value: 'open', label: 'À traiter', statuts: ['OUVERT', 'EN_COURS', 'EN_ATTENTE_CLIENT'] },
+const TABS: { value: string; label: string; statuts?: SavStatut[]; enRetard?: boolean }[] = [
+  { value: 'open', label: 'À traiter', statuts: ['A_QUALIFIER', 'OUVERT', 'PLANIFIE', 'EN_COURS', 'EN_ATTENTE_CLIENT'] },
+  { value: 'late', label: 'En retard', enRetard: true },
   { value: 'resolved', label: 'Résolus', statuts: ['RESOLU'] },
   { value: 'closed', label: 'Clôturés', statuts: ['CLOTURE'] },
+  { value: 'rejected', label: 'Rejetés', statuts: ['REJETE'] },
   { value: 'all', label: 'Tous' },
 ];
 
 export function SavPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState('open');
-  const [query, setQuery] = useState<SavQuery>({ page: 1, search: '', priorite: '', categorie: '', statuts: TABS[0].statuts });
+  // ?onglet=late: link « Voir les … » of the delays card (dashboard)
+  const [params] = useSearchParams();
+  const initial = TABS.find((t) => t.value === params.get('onglet')) ?? TABS[0];
+  const [tab, setTab] = useState(initial.value);
+  const [exporting, setExporting] = useState(false);
+  const [query, setQuery] = useState<SavQuery>({ page: 1, search: '', priorite: '', categorie: '', statuts: initial.statuts, enRetard: initial.enRetard });
+  const exporter = async () => {
+    setExporting(true);
+    try {
+      await exporterSavCsv({ ...query, page: undefined });
+      toast.success('Export téléchargé');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
   const tickets = useSavTickets(query);
   const [creating, setCreating] = useState(false);
 
@@ -25,13 +44,19 @@ export function SavPage() {
       <PageHeader
         title="SAV"
         description="Réclamations et interventions après travaux"
-        actions={<Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nouveau ticket</Button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/sav/tableau-de-bord" className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-brand-700 hover:bg-slate-100 dark:text-blue-300 dark:hover:bg-slate-800"><BarChart3 className="size-4" />Tableau de bord</Link>
+            <Button variant="outline" icon={<Download className="size-4" />} loading={exporting} onClick={() => void exporter()} title="Les tickets de la liste, avec les filtres en cours">Exporter (CSV)</Button>
+            <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nouveau ticket</Button>
+          </div>
+        }
       />
       <Tabs
         value={tab}
         onChange={(v) => {
           setTab(v);
-          setQuery((q) => ({ ...q, statuts: TABS.find((t) => t.value === v)?.statuts, page: 1 }));
+          setQuery((q) => { const t = TABS.find((x) => x.value === v); return { ...q, statuts: t?.statuts, enRetard: t?.enRetard, page: 1 }; });
         }}
         tabs={TABS}
       />
@@ -78,8 +103,13 @@ export function SavPage() {
                 key: 'echeance',
                 header: 'Échéance',
                 cell: (t) => {
-                  const late = t.dateEcheance && new Date(t.dateEcheance) < new Date() && !['RESOLU', 'CLOTURE'].includes(t.statut);
-                  return <span className={late ? 'font-semibold text-red-600' : undefined}>{formatDate(t.dateEcheance)}</span>;
+                  const retard = SAV_TERMINE.includes(t.statut) ? 0 : joursDeRetard(t);
+                  return (
+                    <div>
+                      <span className={retard ? 'font-semibold text-red-600' : undefined}>{formatDate(t.dateEcheance)}</span>
+                      {retard > 0 && <p className="text-xs font-medium text-red-600">Retard : {retard} j</p>}
+                    </div>
+                  );
                 },
               },
               { key: 'date', header: 'Ouvert le', cell: (t) => formatDate(t.createdAt) },

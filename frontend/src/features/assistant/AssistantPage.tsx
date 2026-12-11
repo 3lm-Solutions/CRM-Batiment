@@ -40,6 +40,7 @@ import {
   type Connaissance,
   type ProspectStatut,
 } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const ERREURS: Record<string, string> = {
   REPONSE_BLOQUEE: 'Réponse bloquée (prix ou donnée interne)',
@@ -209,10 +210,10 @@ function Prospects({ isAdmin }: { isAdmin: boolean }) {
 function ConnaissanceModal({ doc, onClose }: { doc: Connaissance | 'new' | null; onClose: () => void }) {
   const save = useSaveConnaissance();
   const [f, setF] = useState({ titre: '', categorie: '', contenu: '', priorite: '0', actif: true });
-  useEffect(() => {
+  useSurChangement([doc], () => {
     if (!doc) return;
     setF(doc === 'new' ? { titre: '', categorie: '', contenu: '', priorite: '0', actif: true } : { titre: doc.titre, categorie: doc.categorie, contenu: doc.contenu, priorite: String(doc.priorite), actif: doc.actif });
-  }, [doc]);
+  });
   if (!doc) return null;
   const hasPrice = /\d\s*(€|euros?)|€\s*\d/i.test(f.contenu);
   return (

@@ -1,5 +1,5 @@
 import { FileText, Pencil, Plus, Star, Trash2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button, Card, CardHeader, ConfirmDialog, Input, Modal, Select, statusOptions, StatusBadge, Textarea } from '@/components/ui';
@@ -33,6 +33,7 @@ import {
   type TypeAssurance,
 } from './api';
 import { Note } from './SousTraitantsPage';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const onError = (e: unknown) => toast.error(errorMessage(e));
 const th = 'px-4 py-3 text-left text-xs font-semibold text-slate-500';
@@ -290,7 +291,7 @@ function PaiementModal({ open, onClose, st, paiement }: { open: boolean; onClose
   const [mode, setMode] = useState<ModePaiement>('VIREMENT');
   const [statut, setStatut] = useState<PaiementStatut>('REGLE');
 
-  useEffect(() => {
+  useSurChangement([open, paiement], () => {
     if (!open) return;
     setContratId(paiement?.contratId ? String(paiement.contratId) : '');
     setHt(paiement ? String(paiement.montantHT) : '');
@@ -298,7 +299,7 @@ function PaiementModal({ open, onClose, st, paiement }: { open: boolean; onClose
     setDate(toDateInput(paiement ? paiement.datePaiement : new Date()));
     setMode(paiement?.modePaiement ?? 'VIREMENT');
     setStatut(paiement?.statut ?? 'REGLE');
-  }, [open, paiement]);
+  });
 
   const ready = Number(ht) > 0 && Number(ttc) >= Number(ht) && date;
   const body = {

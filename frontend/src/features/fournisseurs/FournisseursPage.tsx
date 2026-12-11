@@ -1,5 +1,5 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Avatar, Badge, Button, Card, ConfirmDialog, DataTable, ErrorState, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
@@ -7,7 +7,9 @@ import { fullName } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
 import { usePortalAccounts } from '../users/api';
 import { useDeleteFournisseur, useFournisseurs, useLierCompteFournisseur, useSaveFournisseur, type Fournisseur } from './api';
-import { MateriauxPicker, useMateriauxDuFournisseur } from './MateriauxPicker';
+import { useMateriauxDuFournisseur } from './api';
+import { MateriauxPicker } from './MateriauxPicker';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const EMPTY = { nom: '', contact: '', email: '', telephone: '', adresse: '', delaiLivraison: '', conditions: '' };
 
@@ -27,13 +29,13 @@ function FournisseurModal({ open, onClose, fournisseur }: { open: boolean; onClo
   const [materiauxTouches, setMateriauxTouches] = useState(false);
   // 100 = the page size: more than that cannot be edited safely here (catalogue › Matériaux)
   const tropDeMateriaux = (actuels.data?.length ?? 0) >= 100;
-  useEffect(() => {
+  useSurChangement([open, fournisseur, actuels.data], () => {
     if (!open) return;
     setMateriauIds(fournisseur ? (actuels.data ?? []).map((m) => m.id) : []);
     setMateriauxTouches(false);
-  }, [open, fournisseur, actuels.data]);
+  });
 
-  useEffect(() => {
+  useSurChangement([open, fournisseur], () => {
     if (!open) return;
     setF(
       fournisseur
@@ -50,7 +52,7 @@ function FournisseurModal({ open, onClose, fournisseur }: { open: boolean; onClo
     );
     setCompte(fournisseur?.userId ? String(fournisseur.userId) : '');
     setActif(fournisseur?.actif ?? true);
-  }, [open, fournisseur]);
+  });
 
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
   const orNull = (v: string) => v.trim() || null;

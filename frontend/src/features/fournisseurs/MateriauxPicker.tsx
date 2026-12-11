@@ -1,38 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Modal, SearchInput } from '@/components/ui';
-import type { PaginatedResponse } from '@/shared';
-import { api, errorMessage } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { formatEuros, formatUnite } from '@/lib/format';
 import type { Materiau } from '../catalogue/api';
 import { MateriauModal } from '../catalogue/CatalogueForms';
-import { useRemplacerMateriaux } from './api';
+import { useMateriauxDuFournisseur, useMateriauxRecherche, useRemplacerMateriaux } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 type Known = Pick<Materiau, 'id' | 'nom' | 'unite' | 'prixAchatFixe' | 'fournisseur'>;
 /** Stable default: a new [] on every render would re-run the effect below forever */
 const NONE: Known[] = [];
-
-/** Active materials of the catalogue, searched by name (100 at a time). */
-function useMateriauxRecherche(search: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ['catalogue', 'materiaux', 'picker', search],
-    enabled,
-    queryFn: async () =>
-      (await api.get<PaginatedResponse<Materiau>>('/catalogue/materiaux', { params: { page: 1, limit: 100, actif: true, search: search || undefined } })).data.data,
-  });
-}
-
-/** The materials a supplier currently supplies (to prefill the picker). */
-export function useMateriauxDuFournisseur(fournisseurId: number | undefined, enabled: boolean) {
-  return useQuery({
-    queryKey: ['catalogue', 'materiaux', 'fournisseur', fournisseurId],
-    enabled: enabled && !!fournisseurId,
-    queryFn: async () =>
-      (await api.get<PaginatedResponse<Materiau>>('/catalogue/materiaux', { params: { page: 1, limit: 100, fournisseurId } })).data.data,
-  });
-}
 
 /**
  * Materials supplied by a supplier (21/10): tick existing catalogue materials, or create one.
@@ -60,13 +39,13 @@ export function MateriauxPicker({
   const [known, setKnown] = useState<Map<number, Known>>(new Map());
   const results = useMateriauxRecherche(search, enabled);
 
-  useEffect(() => {
+  useSurChangement([initial, results.data], () => {
     setKnown((k) => {
       const next = new Map(k);
       [...initial, ...(results.data ?? [])].forEach((m) => next.set(m.id, m));
       return next;
     });
-  }, [initial, results.data]);
+  });
 
   const selected = new Set(value);
   const toggle = (id: number) => onChange(selected.has(id) ? value.filter((x) => x !== id) : [...value, id]);
@@ -149,9 +128,9 @@ export function RattacherMateriauxModal({ open, onClose, fournisseur }: { open: 
   const actuels = useMateriauxDuFournisseur(fournisseur?.id, open);
   const [ids, setIds] = useState<number[]>([]);
 
-  useEffect(() => {
+  useSurChangement([open, actuels.data], () => {
     if (open) setIds((actuels.data ?? []).map((m) => m.id));
-  }, [open, actuels.data]);
+  });
 
   return (
     <Modal

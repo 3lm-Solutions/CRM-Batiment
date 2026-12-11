@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, ClipboardCopy, Mic, Plus, Sparkles, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, ErrorState, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
@@ -14,6 +14,7 @@ import { DevisActions } from './DevisActions';
 import { DevisIaModal } from './DevisIaModal';
 import { LignesTable } from './LignesTable';
 import { ClientMentionsPro } from '../clients/ClientMentionsPro';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const LIEN_STATUT: Record<string, string> = {
   ACTIF: 'Envoyé',
@@ -28,9 +29,9 @@ const LIEN_STATUT: Record<string, string> = {
 function Totals({ devis, editable }: { devis: DevisDetail; editable: boolean }) {
   const update = useUpdateDevis(devis.id);
   const [tva, setTva] = useState(String(devis.tauxTVA ?? 20));
-  useEffect(() => {
+  useSurChangement([devis.tauxTVA], () => {
     setTva(String(devis.tauxTVA ?? 20));
-  }, [devis.tauxTVA]);
+  });
 
   const saveTva = () => {
     const n = Number(tva);
@@ -88,9 +89,9 @@ function Totals({ devis, editable }: { devis: DevisDetail; editable: boolean }) 
 function Notes({ devis, editable }: { devis: DevisDetail; editable: boolean }) {
   const update = useUpdateDevis(devis.id);
   const [notes, setNotes] = useState(devis.notes ?? '');
-  useEffect(() => {
+  useSurChangement([devis.notes], () => {
     setNotes(devis.notes ?? '');
-  }, [devis.notes]);
+  });
   if (!editable && !devis.notes) return null;
   return (
     <Card className="print:hidden">

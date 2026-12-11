@@ -1,5 +1,5 @@
 import { ArrowLeft, Pencil, Plus, Trash2, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorState, Loading, Modal, PageHeader, Progress, Stat, StatusBadge, Tabs } from '@/components/ui';
@@ -25,9 +25,13 @@ import {
 } from './api';
 import { ChantierFormModal } from './ChantierFormModal';
 import { DocumentsCard } from './DocumentsCard';
+import { GarantiesCard, ReservesCard } from '../garanties/GarantiesReservesCards';
+import { LogementsCard } from '../logements/LogementsCard';
+import { EquipementsCard } from '../maintenance/EquipementForms';
 import { TacheModal } from './TacheModal';
+import { useSurChangement } from '@/lib/useSurChangement';
 
-type Onglet = 'taches' | 'photos' | 'retours';
+type Onglet = 'taches' | 'photos' | 'retours' | 'garanties' | 'logements' | 'equipements';
 
 /** Buttons offered per status (same transitions as the API state machine). */
 const ACTIONS: Record<ChantierStatut, { action: ChantierAction; label: string; variant?: 'primary' | 'outline' | 'success' | 'danger'; bureauOnly?: boolean; cancel?: boolean }[]> = {
@@ -47,9 +51,9 @@ function AccesModal({ open, onClose, chantier }: { open: boolean; onClose: () =>
   const accounts = useUserOptions(['SOUS_TRAITANT'], open);
   const save = useSetAccesSousTraitants(chantier.id);
   const [ids, setIds] = useState<number[]>([]);
-  useEffect(() => {
+  useSurChangement([open, chantier], () => {
     if (open) setIds(chantier.sousTraitantsVisibles?.map((s) => s.user.id) ?? []);
-  }, [open, chantier]);
+  });
   const toggle = (id: number) => setIds((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
   return (
@@ -155,14 +159,13 @@ export function ChantierDetailPage() {
   const location = useLocation();
   const ongletUrl = (): Onglet | null => {
     const o = new URLSearchParams(location.search).get('onglet');
-    return o === 'photos' || o === 'retours' ? o : null;
+    return o === 'photos' || o === 'retours' || o === 'garanties' || o === 'logements' || o === 'equipements' ? o : null;
   };
   const [onglet, setOnglet] = useState<Onglet>(() => ongletUrl() ?? 'taches');
-  useEffect(() => {
+  useSurChangement([location.search], () => {
     const o = ongletUrl();
     if (o) setOnglet(o);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search]);
+  });
   const retoursOuverts = useRetoursClient(id, { statut: 'OUVERT' });
 
   const isBureau = hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE');
@@ -246,6 +249,9 @@ export function ChantierDetailPage() {
                   return n ? `Retours client (${n})` : 'Retours client';
                 })(),
               },
+              { value: 'garanties', label: 'Garanties et réserves' },
+              { value: 'logements', label: 'Logements' },
+              { value: 'equipements', label: 'Équipements' },
             ]}
           />
           {onglet === 'taches' && (
@@ -256,6 +262,14 @@ export function ChantierDetailPage() {
           )}
           {onglet === 'photos' && <SuiviPhotosCard chantierId={c.id} taches={c.taches} canValidate={canOperate} />}
           {onglet === 'retours' && <RetoursClientCard chantierId={c.id} canRepondre={canOperate} />}
+          {onglet === 'garanties' && (
+            <>
+              <GarantiesCard chantierId={c.id} dateFin={c.dateFin} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />
+              <ReservesCard chantierId={c.id} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'CHEF_CHANTIER', 'RESPONSABLE_SAV', 'AGENT_SAV')} canAdmin={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />
+            </>
+          )}
+          {onglet === 'equipements' && <EquipementsCard chantierId={c.id} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />}
+          {onglet === 'logements' && <LogementsCard chantierId={c.id} canWrite={hasRole('ADMIN', 'TECHNICO', 'ASSISTANTE', 'RESPONSABLE_SAV', 'AGENT_SAV')} />}
         </div>
         <div className="space-y-6">
           <Card>

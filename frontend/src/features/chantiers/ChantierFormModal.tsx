@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
@@ -7,6 +7,7 @@ import { useAuth } from '../auth/auth-context';
 import { ClientPicker } from '../devis/ClientPicker';
 import { useUserOptions } from '../users/api';
 import { useSaveChantier, type ChantierDetail } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 /** Create a job site by hand (most come from a signed quote) or edit its header. */
 export function ChantierFormModal({
@@ -33,7 +34,7 @@ export function ChantierFormModal({
   const [dateDebut, setDateDebut] = useState('');
   const [dateFin, setDateFin] = useState('');
 
-  useEffect(() => {
+  useSurChangement([open, chantier], () => {
     if (!open) return;
     setClientId(chantier?.client.id ?? null);
     setAdresse(chantier?.adresse ?? '');
@@ -42,7 +43,7 @@ export function ChantierFormModal({
     setChefId(chantier?.chefChantier ? String(chantier.chefChantier.id) : '');
     setDateDebut(toDateInput(chantier?.dateDebut));
     setDateFin(toDateInput(chantier?.dateFin));
-  }, [open, chantier]);
+  });
 
   const invalidDates = Boolean(dateDebut && dateFin && dateFin < dateDebut);
   const canSubmit = adresse.trim() && (chantier || clientId) && !invalidDates;

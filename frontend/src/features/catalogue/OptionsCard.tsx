@@ -1,11 +1,12 @@
 import { ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Input, Modal, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { formatEuros } from '@/lib/format';
 import { useDeleteChoix, useDeleteOption, useSaveChoix, useSaveOption, type ChoixOption, type OptionPrestation, type PrestationDetail } from './api';
 import { CompositionModal } from './CompositionModal';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const onError = (e: unknown) => toast.error(errorMessage(e));
 
@@ -15,13 +16,13 @@ function OptionModal({ open, onClose, prestationId, option }: { open: boolean; o
   const [description, setDescription] = useState('');
   const [obligatoire, setObligatoire] = useState(false);
   const [ordre, setOrdre] = useState('0');
-  useEffect(() => {
+  useSurChangement([open, option], () => {
     if (!open) return;
     setNom(option?.nom ?? '');
     setDescription(option?.description ?? '');
     setObligatoire(option?.obligatoire ?? false);
     setOrdre(String(option?.ordre ?? 0));
-  }, [open, option]);
+  });
 
   const submit = () =>
     save.mutate(
@@ -64,14 +65,14 @@ function ChoixModal({ open, onClose, optionId, choix }: { open: boolean; onClose
   const [impact, setImpact] = useState('0');
   const [ordre, setOrdre] = useState('0');
   const [actif, setActif] = useState(true);
-  useEffect(() => {
+  useSurChangement([open, choix], () => {
     if (!open) return;
     setNom(choix?.nom ?? '');
     setDescription(choix?.description ?? '');
     setImpact(String(choix?.impactPrix ?? 0));
     setOrdre(String(choix?.ordre ?? 0));
     setActif(choix?.actif ?? true);
-  }, [open, choix]);
+  });
 
   const impactValue = Number(impact.replace(',', '.'));
   const submit = () =>

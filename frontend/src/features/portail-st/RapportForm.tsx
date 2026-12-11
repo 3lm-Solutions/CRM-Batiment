@@ -1,10 +1,12 @@
 import { Camera, Send, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Card, CardHeader, Input, Select, Textarea } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { ACCEPTED_FILES, validateFile } from '@/lib/files';
 import { useEnvoyerRapport, type StTache } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
+import { useApercus } from '@/lib/useApercus';
 
 const MAX_PHOTOS = 10;
 
@@ -16,18 +18,13 @@ export function RapportForm({ chantierId, taches, tacheInitiale }: { chantierId:
   const [avancement, setAvancement] = useState('');
   const [contenu, setContenu] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
 
-  useEffect(() => {
+  useSurChangement([tacheInitiale], () => {
     if (tacheInitiale) setTacheId(String(tacheInitiale));
-  }, [tacheInitiale]);
+  });
 
   // Thumbnails of the selected photos; URLs freed when the selection changes
-  useEffect(() => {
-    const urls = photos.map((p) => (p.type.startsWith('image/') ? URL.createObjectURL(p) : ''));
-    setPreviews(urls);
-    return () => urls.forEach((u) => u && URL.revokeObjectURL(u));
-  }, [photos]);
+  const previews = useApercus(photos, true);
 
   const addFiles = (files: FileList | null) => {
     if (!files) return;

@@ -6,6 +6,7 @@ import { errorMessage } from '@/lib/api';
 import { formatEuros, formatPercent, formatUnite } from '@/lib/format';
 import { useCompanySettings } from '../devis/api';
 import { useMateriaux, useSaveCompositions, useServicesMo, type ChoixOption, type PrestationDetail } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 type Kind = 'MATERIAU' | 'MAIN_OEUVRE';
 interface Row {
@@ -36,9 +37,8 @@ export function CompositionModal({ open, onClose, prestation, choix }: { open: b
   const seuil = settings.data?.seuilAlerteMargePourcent ?? 15;
   const [rows, setRows] = useState<Row[]>([]);
 
-  useEffect(() => {
+  useSurChangement([open, prestation, choix], () => {
     if (!open) return;
-    save.reset();
     setRows(
       source.map((c) => ({
         key: nextKey++,
@@ -47,6 +47,10 @@ export function CompositionModal({ open, onClose, prestation, choix }: { open: b
         quantite: String(c.quantiteParUnite),
       })),
     );
+  });
+  // The result of the previous save is forgotten when the window opens again
+  useEffect(() => {
+    if (open) save.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, prestation, choix]);
 

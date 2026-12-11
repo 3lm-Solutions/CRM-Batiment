@@ -34,23 +34,33 @@ import { PortailHomePage } from '@/features/portail-st/PortailHomePage';
 import { StChantierPage, StChantiersPage, StDossierPage, StRapportsPage } from '@/features/portail-st/StPages';
 import { StDisponibilitesPage } from '@/features/portail-st/StDisponibilitesPage';
 import { ClientDevisPage } from '@/features/public/ClientDevisPage';
+import { SavDashboardPage } from '@/features/sav/SavDashboardPage';
+import { SavPlanningPage } from '@/features/sav/SavPlanningPage';
+import { EnvoisPage } from '@/features/envois/EnvoisPage';
+import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
+import { EquipementDetailPage } from '@/features/maintenance/EquipementDetailPage';
 import { SavDetailPage } from '@/features/sav/SavDetailPage';
 import { SavPage } from '@/features/sav/SavPage';
+import { GarantiesPage } from '@/features/garanties/GarantiesPage';
 import { SousTraitantDetailPage } from '@/features/sous-traitants/SousTraitantDetailPage';
 import { SousTraitantsPage } from '@/features/sous-traitants/SousTraitantsPage';
 import { StockPage } from '@/features/stock/StockPage';
 import { UsersPage } from '@/features/users/UsersPage';
 import { SettingsPage } from '@/features/company/SettingsPage';
 import { PublicFacturePage } from '@/features/public/PublicFacturePage';
+import { SavEnquetePage } from '@/features/public/SavEnquetePage';
 import { PlanningPage } from '@/features/planning/PlanningPage';
 import { PointagesPage } from '@/features/pointages/PointagesPage';
 import { StHeuresPage } from '@/features/portail-st/StHeuresPage';
+import { StSavPage } from '@/features/portail-st/StSavPage';
+import { StMaintenancePage } from '@/features/portail-st/StMaintenancePage';
 import { AppLayout } from '@/layouts/AppLayout';
 import { RequireAuth, RequireRoles, RoleHome } from './guards';
 import { NotFoundPage } from './placeholders';
 
 const BUREAU: Role[] = ['ADMIN', 'TECHNICO', 'ASSISTANTE'];
 const STAFF: Role[] = [...BUREAU, 'CHEF_CHANTIER'];
+const SAV_EQUIPE: Role[] = ['RESPONSABLE_SAV', 'AGENT_SAV'];
 const ST_READERS: Role[] = ['ADMIN', 'ASSISTANTE', 'CHEF_CHANTIER'];
 const PORTAL: Role[] = ['SOUS_TRAITANT', 'FOURNISSEUR'];
 
@@ -85,6 +95,8 @@ export const router = createBrowserRouter([
       // Links emailed to the client — no account
       { path: '/devis/lien/:token', element: <ClientDevisPage /> },
       { path: '/espace-client/:token', element: <EspaceClientPage /> },
+      // Satisfaction survey emailed when an after-sales ticket is closed
+      { path: '/sav/enquete/:token', element: <SavEnquetePage /> },
       // QR code printed on an invoice (21/10)
       { path: '/facture/:token', element: <PublicFacturePage /> },
       // Office preview of a client's space (full page, like the client sees it)
@@ -121,12 +133,12 @@ export const router = createBrowserRouter([
           page('devis', STAFF, <DevisListPage />, 'Devis'),
           page('devis/:id', STAFF, <DevisEditorPage />, 'Devis'),
           page('prospects', BUREAU, <ClientsPage mode="prospects" />, 'Prospects'),
-          page('clients', BUREAU, <ClientsPage mode="clients" />, 'Clients'),
-          page('clients/:id', BUREAU, <ClientDetailPage />, 'Fiche client'),
+          page('clients', [...BUREAU, ...SAV_EQUIPE], <ClientsPage mode="clients" />, 'Clients'),
+          page('clients/:id', [...BUREAU, ...SAV_EQUIPE], <ClientDetailPage />, 'Fiche client'),
 
           // ── opérations ──
-          page('chantiers', STAFF, <ChantiersPage />, 'Chantiers'),
-          page('chantiers/:id', STAFF, <ChantierDetailPage />, 'Chantier'),
+          page('chantiers', [...STAFF, ...SAV_EQUIPE], <ChantiersPage />, 'Chantiers'),
+          page('chantiers/:id', [...STAFF, ...SAV_EQUIPE], <ChantierDetailPage />, 'Chantier'),
           page('planning', STAFF, <PlanningPage />, 'Planning'),
           page('pointages', STAFF, <PointagesPage />, 'Pointages'),
           page('factures', BUREAU, <FacturesPage />, 'Factures'),
@@ -136,8 +148,14 @@ export const router = createBrowserRouter([
           page('stock', STAFF, <StockPage />, 'Stock'),
           page('sous-traitants', ST_READERS, <SousTraitantsPage />, 'Sous-traitants'),
           page('sous-traitants/:id', ST_READERS, <SousTraitantDetailPage />, 'Sous-traitant'),
-          page('sav', STAFF, <SavPage />, 'SAV'),
-          page('sav/:id', STAFF, <SavDetailPage />, 'Ticket SAV'),
+          page('sav', [...STAFF, ...SAV_EQUIPE], <SavPage />, 'SAV'),
+          page('maintenance', [...STAFF, ...SAV_EQUIPE], <MaintenancePage />, 'Maintenance préventive'),
+          page('maintenance/equipements/:id', [...STAFF, ...SAV_EQUIPE], <EquipementDetailPage />, 'Équipement'),
+          page('envois', ['ADMIN', 'RESPONSABLE_SAV'], <EnvoisPage />, 'Envois aux clients'),
+          page('sav/planning', [...STAFF, ...SAV_EQUIPE], <SavPlanningPage />, 'Planning SAV'),
+          page('sav/tableau-de-bord', [...STAFF, ...SAV_EQUIPE], <SavDashboardPage />, 'Tableau de bord SAV'),
+          page('sav/:id', [...STAFF, ...SAV_EQUIPE], <SavDetailPage />, 'Ticket SAV'),
+          page('garanties', [...STAFF, ...SAV_EQUIPE], <GarantiesPage />, 'Garanties et réserves'),
 
           // ── référentiel ──
           page('catalogue', STAFF, <CataloguePage />, 'Catalogue'),
@@ -152,6 +170,9 @@ export const router = createBrowserRouter([
           page('portail/chantiers/:id', ['SOUS_TRAITANT'], <StChantierPage />, 'Chantier'),
           page('portail/rapports', ['SOUS_TRAITANT'], <StRapportsPage />, 'Mes rapports'),
           page('portail/dossier', ['SOUS_TRAITANT'], <StDossierPage />, 'Mon dossier'),
+          page('portail/sav', ['SOUS_TRAITANT'], <StSavPage />, 'SAV'),
+          page('portail/sav/:id', ['SOUS_TRAITANT'], <SavDetailPage />, 'Ticket SAV'),
+          page('portail/maintenance', ['SOUS_TRAITANT'], <StMaintenancePage />, 'Mes maintenances'),
           page('portail/heures', ['SOUS_TRAITANT'], <StHeuresPage />, 'Mes heures'),
           page('portail/disponibilites', ['SOUS_TRAITANT'], <StDisponibilitesPage />, 'Mes disponibilités'),
           page('portail/commandes', ['FOURNISSEUR'], <FournisseurCommandesPage />, 'Mes commandes'),

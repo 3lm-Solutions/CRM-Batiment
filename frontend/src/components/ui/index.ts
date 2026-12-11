@@ -9,4 +9,5 @@ export * from './Pagination';
 export * from './Progress';
 export * from './SearchInput';
 export * from './States';
+export * from './statuts';
 export * from './Tabs';

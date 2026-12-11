@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Button, Card, DataTable, ErrorState, Input, Modal, PageHeader, Pagination, SearchInput, Select, statusOptions, StatusBadge, Tabs } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
@@ -7,6 +7,7 @@ import { formatDateTime, formatEuros, formatNumber, formatUnite, fullName } from
 import { useAuth } from '../auth/auth-context';
 import { useChantiers } from '../chantiers/api';
 import { useCreateMouvement, useMouvements, useStock, type StockItem, type TypeMouvement } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const TYPE_HELP: Record<TypeMouvement, { label: string; quantite: string }> = {
   ENTREE: { label: 'Entrée', quantite: 'Quantité entrée' },
@@ -20,11 +21,11 @@ function MouvementModal({ item, type, onClose }: { item: StockItem | null; type:
   const [quantite, setQuantite] = useState('');
   const [chantierId, setChantierId] = useState('');
   const [motif, setMotif] = useState('');
-  useEffect(() => {
+  useSurChangement([item, type], () => {
     setQuantite('');
     setChantierId('');
     setMotif('');
-  }, [item, type]);
+  });
 
   if (!item) return null;
   const q = Number(quantite);

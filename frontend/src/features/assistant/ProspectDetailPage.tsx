@@ -1,5 +1,5 @@
 import { ArrowLeft, Bot, Building2, CheckCircle2, Mail, RotateCcw, Save, User, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorState, Input, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime, fullName } from '@/lib/format';
 import { useProspect, useQualifierProspect, useRejeterProspect, useRouvrirProspect, useUpdateProspect, type Prospect, type QualificationInput } from './api';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 /** 29/10: private person or company, chosen when qualifying (editable later in « Prospects »). */
 const CATEGORIES = [
@@ -50,7 +51,7 @@ const EMPTY = { clientNom: '', clientPrenom: '', clientEmail: '', clientTelephon
 function Fiche({ p }: { p: Prospect }) {
   const update = useUpdateProspect(p.id);
   const [f, setF] = useState(EMPTY);
-  useEffect(() => {
+  useSurChangement([p], () => {
     setF({
       clientNom: p.clientNom ?? '',
       clientPrenom: p.clientPrenom ?? '',
@@ -61,7 +62,7 @@ function Fiche({ p }: { p: Prospect }) {
       description: p.description ?? '',
       notesInternes: p.notesInternes ?? '',
     });
-  }, [p]);
+  });
   const locked = p.statut === 'QUALIFIE';
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
   const dirty = (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).some((k) => (p[k] ?? '') !== f[k]);

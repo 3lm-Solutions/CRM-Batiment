@@ -10,6 +10,7 @@ import { NotificationsBell } from '@/features/notifications/NotificationsBell';
 import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { useDarkMode } from '@/lib/theme';
+import { useSurChangement } from '@/lib/useSurChangement';
 
 const STAFF_ROLES: Role[] = ['ADMIN', 'TECHNICO', 'ASSISTANTE', 'CHEF_CHANTIER'];
 
@@ -21,6 +22,8 @@ const ESPACE: Record<Role, { sidebar: string; header: string }> = {
   CHEF_CHANTIER: { sidebar: 'Espace chef de chantier', header: 'Chef de chantier' },
   SOUS_TRAITANT: { sidebar: 'Espace sous-traitant', header: 'Sous-traitant' },
   FOURNISSEUR: { sidebar: 'Espace fournisseur', header: 'Fournisseur' },
+  RESPONSABLE_SAV: { sidebar: 'Espace SAV', header: 'Responsable SAV' },
+  AGENT_SAV: { sidebar: 'Espace SAV', header: 'Agent SAV' },
 };
 
 /** Shell of every signed-in page, in the old BÂTIFLOW design: blue gradient sidebar + white top bar. */
@@ -33,9 +36,7 @@ export function AppLayout() {
   const company = useCompany(!!user && STAFF_ROLES.includes(user.role));
   const title = [...matches].reverse().map((m) => (m.handle as { title?: string } | undefined)?.title).find(Boolean) ?? 'Tableau de bord';
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
+  useSurChangement([location.pathname], () => setMobileOpen(false));
   useEffect(() => {
     document.title = `${title} · ${BRAND.name}`;
   }, [title]);
@@ -85,14 +86,18 @@ export function AppLayout() {
                   key={item.to}
                   to={item.to}
                   end={item.end}
-                  className={({ isActive }) =>
-                    cn(
+                  className={({ isActive: matched }) => {
+                    const isActive = matched && !item.exclude?.some((x) => location.pathname.startsWith(x));
+                    return cn(
                       'group mb-1 flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm transition-all',
                       isActive ? 'bg-white/20 text-white shadow-lg shadow-slate-900/10 ring-1 ring-white/15' : 'text-white/80 hover:bg-white/10 hover:text-white',
-                    )
-                  }
+                    );
+                  }}
+                  aria-current={item.exclude?.some((x) => location.pathname.startsWith(x)) ? false : undefined}
                 >
-                  {({ isActive }) => (
+                  {({ isActive: matched }) => {
+                    const isActive = matched && !item.exclude?.some((x) => location.pathname.startsWith(x));
+                    return (
                     <>
                       <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl transition', isActive ? 'bg-white/20 text-cyan-50' : 'bg-white/10 text-cyan-100/70')}>
                         <item.icon className="size-[18px]" aria-hidden />
@@ -103,7 +108,8 @@ export function AppLayout() {
                       </span>
                       {isActive && <ChevronRight className="size-4 text-cyan-100/80" aria-hidden />}
                     </>
-                  )}
+                    );
+                  }}
                 </NavLink>
               ))}
             </div>
