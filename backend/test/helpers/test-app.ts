@@ -21,6 +21,8 @@ export const SEED = {
   chef: 'chef@batiment-pro.fr',
   sousTraitant: 'soustraitant@batiment-pro.fr',
   fournisseur: 'fournisseur@batiment-pro.fr',
+  responsableSav: 'responsable.sav@batiment-pro.fr',
+  agentSav: 'agent.sav@batiment-pro.fr',
 } as const;
 
 /** Captures every email instead of sending it. */

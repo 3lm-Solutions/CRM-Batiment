@@ -173,6 +173,8 @@ describe('Auth & Users (e2e)', () => {
     });
   });
 
+  // Each forgot-password answer lasts at least FORGOT_PASSWORD_MIN_MS (2.5 s, on purpose), plus a
+  // password hash on a slow PC: these tests get 15 s instead of Jest's 5 s default
   describe('forgot password', () => {
     it('answers identically for an unknown email', async () => {
       const known = await request(http)
@@ -184,7 +186,7 @@ describe('Auth & Users (e2e)', () => {
         .send({ email: 'nobody@nowhere.fr' })
         .expect(200);
       expect(known.body).toEqual(unknown.body);
-    });
+    }, 15_000);
 
     it('resets the password with the emailed code', async () => {
       const { password } = await activateAccount('forgot');
@@ -210,7 +212,7 @@ describe('Auth & Users (e2e)', () => {
         .post('/api/v1/auth/login')
         .send({ email: email('forgot'), password: 'Reinitialise2026' })
         .expect(200);
-    });
+    }, 15_000);
 
     it('burns the code after 5 wrong attempts', async () => {
       await activateAccount('burn');
@@ -232,7 +234,7 @@ describe('Auth & Users (e2e)', () => {
         .post('/api/v1/auth/verify-reset-code')
         .send({ email: email('burn'), code })
         .expect(400);
-    });
+    }, 15_000);
   });
 
   describe('user management rules', () => {
