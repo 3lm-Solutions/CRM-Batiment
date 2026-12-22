@@ -2,7 +2,9 @@ import { col, dateFr, lireCsv, nombre, oui } from './csv';
 
 describe('lireCsv', () => {
   it('reads an Excel FR export (;, BOM, quotes, accents in headers)', () => {
-    const rows = lireCsv('﻿Bâtiment;N° lot;Surface;Notes\r\nA;12;"45,5";"dit ""studio"""\r\n\r\nB;3;;\r\n');
+    const rows = lireCsv(
+      '﻿Bâtiment;N° lot;Surface;Notes\r\nA;12;"45,5";"dit ""studio"""\r\n\r\nB;3;;\r\n',
+    );
     expect(rows).toHaveLength(2);
     expect(col(rows[0], 'Bâtiment')).toBe('A');
     expect(col(rows[0], 'numero', 'N° lot')).toBe('12');

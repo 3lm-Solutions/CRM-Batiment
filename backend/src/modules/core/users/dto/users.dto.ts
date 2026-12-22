@@ -5,10 +5,12 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
+  Min,
 } from 'class-validator';
 import {
   NormalizeEmail,
@@ -50,6 +52,22 @@ export class CreateUserDto {
   @Trim()
   @IsPhone()
   telephone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Fournisseur du compte : obligatoire pour le rôle FOURNISSEUR',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  fournisseurId?: number;
+
+  @ApiPropertyOptional({
+    description: 'Sous-traitant du compte : obligatoire pour le rôle SOUS_TRAITANT',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  sousTraitantId?: number;
 }
 
 /** `actif` is NOT here: (de)activation has its own endpoints with their own rules. */
@@ -80,6 +98,22 @@ export class UpdateUserDto {
   @TrimOrNull()
   @IsPhone()
   telephone?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Fournisseur du compte : obligatoire pour le rôle FOURNISSEUR',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  fournisseurId?: number;
+
+  @ApiPropertyOptional({
+    description: 'Sous-traitant du compte : obligatoire pour le rôle SOUS_TRAITANT',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  sousTraitantId?: number;
 }
 
 export class QueryUsersDto extends PaginationQueryDto {

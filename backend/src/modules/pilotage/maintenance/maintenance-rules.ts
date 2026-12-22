@@ -2,7 +2,13 @@
  * CDC SAV 15: preventive maintenance rules. Pure functions, unit-tested.
  */
 
-export const ORDRE_OUVERT = ['A_VALIDER', 'A_PLANIFIER', 'PLANIFIE', 'EN_COURS', 'REPORTE'] as const;
+export const ORDRE_OUVERT = [
+  'A_VALIDER',
+  'A_PLANIFIER',
+  'PLANIFIE',
+  'EN_COURS',
+  'REPORTE',
+] as const;
 
 /** Same day, `mois` months later; the 31st falls back to the month's last day (31/01 + 1 → 28/02). */
 export function ajouterMois(d: Date, mois: number): Date {
@@ -16,25 +22,44 @@ export function ajouterMois(d: Date, mois: number): Date {
 }
 
 /** The order of a plan is generated this many days before its due date. */
-export function aGenerer(prochaineEcheance: Date, delaiPrevenanceJours: number, now: Date): boolean {
+export function aGenerer(
+  prochaineEcheance: Date,
+  delaiPrevenanceJours: number,
+  now: Date,
+): boolean {
   return prochaineEcheance.getTime() - delaiPrevenanceJours * 86_400_000 <= now.getTime();
 }
 
 /** An open order is late once its due date + tolerance is past. */
-export function enRetard(o: { statut: string; echeance: Date }, toleranceJours: number, now: Date): boolean {
-  return (ORDRE_OUVERT as readonly string[]).includes(o.statut) && o.echeance.getTime() + toleranceJours * 86_400_000 < now.getTime();
+export function enRetard(
+  o: { statut: string; echeance: Date },
+  toleranceJours: number,
+  now: Date,
+): boolean {
+  return (
+    (ORDRE_OUVERT as readonly string[]).includes(o.statut) &&
+    o.echeance.getTime() + toleranceJours * 86_400_000 < now.getTime()
+  );
 }
 
-export interface PointChecklist { libelle: string; fait: boolean; commentaire?: string | null }
+export interface PointChecklist {
+  libelle: string;
+  fait: boolean;
+  commentaire?: string | null;
+}
 
 /**
  * Closing an order (CDC 15.5): every point of the checklist ticked or commented (a point not done
  * must say why), and a report.
  */
-export function verifierCloture(checklist: PointChecklist[], rapport: string | null | undefined): string | null {
+export function verifierCloture(
+  checklist: PointChecklist[],
+  rapport: string | null | undefined,
+): string | null {
   if (!rapport?.trim()) return 'Le rapport d’intervention est obligatoire.';
   const manquants = checklist.filter((p) => !p.fait && !p.commentaire?.trim());
-  if (manquants.length) return `Points non faits sans commentaire : ${manquants.map((p) => p.libelle).join(', ')}.`;
+  if (manquants.length)
+    return `Points non faits sans commentaire : ${manquants.map((p) => p.libelle).join(', ')}.`;
   return null;
 }
 

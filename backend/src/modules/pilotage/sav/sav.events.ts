@@ -1,4 +1,10 @@
-export const SavEvents = { CREE: 'sav.cree', ASSIGNE: 'sav.assigne', RETARD: 'sav.retard', SOUS_TRAITANT: 'sav.sous-traitant', MISSION: 'sav.mission' } as const;
+export const SavEvents = {
+  CREE: 'sav.cree',
+  ASSIGNE: 'sav.assigne',
+  RETARD: 'sav.retard',
+  SOUS_TRAITANT: 'sav.sous-traitant',
+  MISSION: 'sav.mission',
+} as const;
 
 /** A ticket just went past its due date (sent once per due date). */
 export interface SavRetardEvent extends SavEvent {

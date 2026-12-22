@@ -23,6 +23,9 @@ describe('garanties', () => {
     expect(all.map((x) => x.type)).toEqual(['PARFAIT_ACHEVEMENT', 'BIENNALE', 'DECENNALE']);
     expect(all[0].dateFin.toISOString().slice(0, 10)).toBe('2027-01-31');
     expect(all[2].dateFin.toISOString().slice(0, 10)).toBe('2036-01-31');
-    expect(garantiesLegales(fin, ['DECENNALE']).map((x) => x.type)).toEqual(['PARFAIT_ACHEVEMENT', 'BIENNALE']);
+    expect(garantiesLegales(fin, ['DECENNALE']).map((x) => x.type)).toEqual([
+      'PARFAIT_ACHEVEMENT',
+      'BIENNALE',
+    ]);
   });
 });

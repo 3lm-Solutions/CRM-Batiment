@@ -51,7 +51,7 @@ describe('Correctifs de la recette du 20/10 (e2e)', () => {
       .send({ verbal: true })
       .expect(200);
 
-  async function newUser(role: 'CHEF_CHANTIER' | 'SOUS_TRAITANT') {
+  async function newUser(role: 'CHEF_CHANTIER' | 'SOUS_TRAITANT', sousTraitantId?: number) {
     const res = await request(http)
       .post(api('/users'))
       .set(auth(admin))
@@ -60,6 +60,7 @@ describe('Correctifs de la recette du 20/10 (e2e)', () => {
         nom: `${tag} ${role}`,
         prenom: 'Test',
         role,
+        ...(sousTraitantId ? { sousTraitantId } : {}),
       })
       .expect(201);
     createdUsers.push(res.body.user.id);
@@ -385,7 +386,19 @@ describe('Correctifs de la recette du 20/10 (e2e)', () => {
   // ── 8 / 9. sous-traitant from an account, payments edit / delete ───────────
 
   it('8–9. a sous-traitant created from an account; its payments can be corrected and deleted', async () => {
-    const userId = await newUser('SOUS_TRAITANT');
+    // A SOUS_TRAITANT account is always created on a record: create it on a support record,
+    // free it, then link it to a new record from the account
+    const support = await request(http)
+      .post(api('/sous-traitants'))
+      .set(auth(admin))
+      .send({ nom: `${tag} ST support` })
+      .expect(201);
+    const userId = await newUser('SOUS_TRAITANT', support.body.id as number);
+    await request(http)
+      .put(api(`/sous-traitants/${support.body.id}/compte`))
+      .set(auth(admin))
+      .send({ userId: null })
+      .expect(200);
     const st = await request(http)
       .post(api('/sous-traitants'))
       .set(auth(admin))

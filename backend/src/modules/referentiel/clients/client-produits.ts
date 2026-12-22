@@ -57,7 +57,9 @@ export class ClientProduitsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async client(user: AuthUser, clientId: number) {
-    const ok = await this.prisma.client.count({ where: { id: clientId, companyId: user.companyId } });
+    const ok = await this.prisma.client.count({
+      where: { id: clientId, companyId: user.companyId },
+    });
     if (!ok) throw new NotFoundException(`Client #${clientId} introuvable`);
   }
 
@@ -103,7 +105,10 @@ export class ClientProduitsService {
         : 1,
     ]);
     if (!prestation || !st || !chantier)
-      throw new BusinessException('LIEN_INVALIDE', 'Prestation, sous-traitant ou chantier invalide.');
+      throw new BusinessException(
+        'LIEN_INVALIDE',
+        'Prestation, sous-traitant ou chantier invalide.',
+      );
     return this.prisma.clientProduit.create({
       data: {
         companyId,

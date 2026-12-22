@@ -31,7 +31,13 @@ export const useUsers = (q: UsersQuery) =>
       (await api.get<PaginatedResponse<User>>('/users', { params: { ...q, role: q.role || undefined, actif: q.actif || undefined } })).data,
   });
 
-type UserInput = Pick<User, 'nom' | 'prenom' | 'role'> & { email?: string; telephone?: string | null };
+/** `fournisseurId` / `sousTraitantId`: the record a FOURNISSEUR / SOUS_TRAITANT account opens (required). */
+type UserInput = Pick<User, 'nom' | 'prenom' | 'role'> & {
+  email?: string;
+  telephone?: string | null;
+  fournisseurId?: number;
+  sousTraitantId?: number;
+};
 export interface ActionResult {
   emailSent?: boolean;
   temporaryPassword?: string;
@@ -52,6 +58,13 @@ export function useUpdateUser() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
   });
 }
+
+/** Active supplier / subcontractor accounts with no record linked: their portal is empty. */
+export const useSansPortail = () =>
+  useQuery({
+    queryKey: ['users', 'sans-portail'],
+    queryFn: async () => (await api.get<User[]>('/users/sans-portail')).data,
+  });
 
 export function useUserAction() {
   const qc = useQueryClient();

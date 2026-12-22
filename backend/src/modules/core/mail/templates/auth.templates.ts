@@ -7,9 +7,9 @@ export function accountCreatedMail(p: {
   temporaryPassword: string;
   appUrl: string;
 }): RenderedMail {
-  const subject = 'CRM Bâtiment — votre compte a été créé';
+  const subject = 'BÂTLIA — votre compte a été créé';
   const html = layout(
-    'Bienvenue sur CRM Bâtiment',
+    'Bienvenue sur BÂTLIA',
     `<p>Bonjour ${escapeHtml(p.prenom)} ${escapeHtml(p.nom)},</p>
      <p>Votre compte a été créé par l'administrateur. Vos identifiants :</p>
      <p style="background:#f3f2ef;padding:16px;">
@@ -23,7 +23,7 @@ export function accountCreatedMail(p: {
   const text = [
     `Bonjour ${p.prenom} ${p.nom},`,
     '',
-    "Votre compte CRM Bâtiment a été créé par l'administrateur.",
+    "Votre compte BÂTLIA a été créé par l'administrateur.",
     `Email : ${p.email}`,
     `Mot de passe temporaire : ${p.temporaryPassword}`,
     '',
@@ -38,7 +38,7 @@ export function temporaryPasswordResetMail(p: {
   temporaryPassword: string;
   appUrl: string;
 }): RenderedMail {
-  const subject = 'CRM Bâtiment — nouveau mot de passe temporaire';
+  const subject = 'BÂTLIA — nouveau mot de passe temporaire';
   const html = layout(
     'Nouveau mot de passe temporaire',
     `<p>Bonjour ${escapeHtml(p.prenom)},</p>
@@ -61,7 +61,7 @@ export function temporaryPasswordResetMail(p: {
 }
 
 export function passwordResetCodeMail(p: { code: string; validityMinutes: number }): RenderedMail {
-  const subject = 'CRM Bâtiment — code de réinitialisation';
+  const subject = 'BÂTLIA — code de réinitialisation';
   const html = layout(
     'Réinitialisation du mot de passe',
     `<p>Votre code de vérification :</p>

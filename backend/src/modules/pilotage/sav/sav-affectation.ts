@@ -48,7 +48,12 @@ export interface Suggestion {
   raisons: string[];
 }
 
-const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
 const possede = (liste: string[], v: string) => liste.some((x) => norm(x) === norm(v));
 
 export function suggerer(
@@ -91,7 +96,10 @@ export function suggerer(
       if (c.charge >= chargeMaxSemaine) raisons.push('planning surchargé');
       return { id: c.id, nom: c.nom, eligible, score: eligible ? score : -1, raisons };
     })
-    .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score || a.nom.localeCompare(b.nom));
+    .sort(
+      (a, b) =>
+        Number(b.eligible) - Number(a.eligible) || b.score - a.score || a.nom.localeCompare(b.nom),
+    );
 }
 
 /** Monday 00:00 of the week of `d` (local time). */

@@ -30,7 +30,7 @@ import {
         const resendApiKey = config.get('RESEND_API_KEY', { infer: true });
         if (resendApiKey) {
           const from =
-            config.get('RESEND_FROM', { infer: true }) || 'CRM Bâtiment <onboarding@resend.dev>';
+            config.get('RESEND_FROM', { infer: true }) || 'BÂTLIA <onboarding@resend.dev>';
           return new ResendMailTransport(resendApiKey, from);
         }
 

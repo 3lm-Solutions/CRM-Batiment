@@ -5,14 +5,20 @@
 const HEURE = 3_600_000;
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
-export const moyenne = (l: number[]) => (l.length ? round1(l.reduce((a, b) => a + b, 0) / l.length) : null);
+export const moyenne = (l: number[]) =>
+  l.length ? round1(l.reduce((a, b) => a + b, 0) / l.length) : null;
 
 /** Statuses that mean someone took the ticket in hand. */
 const PRIS_EN_CHARGE = new Set(['EN_COURS', 'PLANIFIE', 'EN_ATTENTE_CLIENT', 'RESOLU']);
 
 /** Hours between the creation and the first status that means « handled ». */
-export function delaiPriseEnChargeHeures(creeLe: Date, historique: { statut: string; createdAt: Date }[]): number | null {
-  const h = [...historique].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).find((x) => PRIS_EN_CHARGE.has(x.statut));
+export function delaiPriseEnChargeHeures(
+  creeLe: Date,
+  historique: { statut: string; createdAt: Date }[],
+): number | null {
+  const h = [...historique]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .find((x) => PRIS_EN_CHARGE.has(x.statut));
   return h ? round1((h.createdAt.getTime() - creeLe.getTime()) / HEURE) : null;
 }
 
@@ -43,7 +49,9 @@ export function statsSousTraitants(missions: MissionStat[]) {
   return [...par.values()]
     .map((l) => {
       const transmises = l.filter((m) => m.transmiseAt);
-      const delais = transmises.filter((m) => m.accepteeAt).map((m) => (m.accepteeAt!.getTime() - m.transmiseAt!.getTime()) / HEURE);
+      const delais = transmises
+        .filter((m) => m.accepteeAt)
+        .map((m) => (m.accepteeAt!.getTime() - m.transmiseAt!.getTime()) / HEURE);
       const validees = l.filter((m) => m.valideeAt);
       return {
         id: l[0].sousTraitant.id,
@@ -51,7 +59,10 @@ export function statsSousTraitants(missions: MissionStat[]) {
         missions: l.length,
         delaiAcceptationHeures: moyenne(delais),
         tauxRefus: pct(l.filter((m) => m.statut === 'REFUSEE').length, transmises.length),
-        tauxReprise: pct(l.filter((m) => m.nbReprises > 0).length, validees.length + l.filter((m) => m.nbReprises > 0 && !m.valideeAt).length),
+        tauxReprise: pct(
+          l.filter((m) => m.nbReprises > 0).length,
+          validees.length + l.filter((m) => m.nbReprises > 0 && !m.valideeAt).length,
+        ),
         tauxPremierPassage: pct(validees.filter((m) => m.nbReprises === 0).length, validees.length),
       };
     })
@@ -59,8 +70,11 @@ export function statsSousTraitants(missions: MissionStat[]) {
 }
 
 /** SpreadsheetML 2003: opens in Excel / LibreOffice without any library. One sheet per table. */
-export function classeurXml(feuilles: { nom: string; lignes: (string | number | null)[][] }[]): string {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export function classeurXml(
+  feuilles: { nom: string; lignes: (string | number | null)[][] }[],
+): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const cell = (v: string | number | null) =>
     v === null || v === undefined
       ? '<Cell/>'
@@ -75,7 +89,11 @@ export function classeurXml(feuilles: { nom: string; lignes: (string | number | 
     ...feuilles.map(
       (f) =>
         `<Worksheet ss:Name="${esc(f.nom.slice(0, 31))}"><Table>${f.lignes
-          .map((l, i) => (i === 0 ? `<Row ss:StyleID="h">${l.map(cell).join('')}</Row>` : `<Row>${l.map(cell).join('')}</Row>`))
+          .map((l, i) =>
+            i === 0
+              ? `<Row ss:StyleID="h">${l.map(cell).join('')}</Row>`
+              : `<Row>${l.map(cell).join('')}</Row>`,
+          )
           .join('')}</Table></Worksheet>`,
     ),
     '</Workbook>',

@@ -84,7 +84,10 @@ const INCLUDE = {
     orderBy: { debut: 'asc' },
     include: {
       technicien: { select: { id: true, nom: true, prenom: true } },
-      photos: { orderBy: { createdAt: 'asc' }, select: { ...FICHIER_SELECT, uploadedById: true, savPhase: true, legende: true } },
+      photos: {
+        orderBy: { createdAt: 'asc' },
+        select: { ...FICHIER_SELECT, uploadedById: true, savPhase: true, legende: true },
+      },
     },
   },
   enquete: { select: ENQUETE_SELECT },
@@ -168,7 +171,12 @@ export class SavService {
    * Duplicate detection: tickets still open for the same client (and same job site when given),
    * shown before creating a new one so the team adds to the existing ticket instead.
    */
-  async doublons(user: AuthUser, clientId: number | undefined, chantierId: number | undefined, logementId?: number) {
+  async doublons(
+    user: AuthUser,
+    clientId: number | undefined,
+    chantierId: number | undefined,
+    logementId?: number,
+  ) {
     if (!clientId && !chantierId) return [];
     return this.prisma.savTicket.findMany({
       where: {
@@ -177,11 +185,21 @@ export class SavService {
         ...(chantierId && { chantierId }),
         // Collective housing: a ticket of another flat is not a duplicate (CDC 4.3)
         ...(logementId && { OR: [{ logementId }, { logementId: null }] }),
-        statut: { notIn: [SavTicketStatut.RESOLU, SavTicketStatut.CLOTURE, SavTicketStatut.REJETE] },
+        statut: {
+          notIn: [SavTicketStatut.RESOLU, SavTicketStatut.CLOTURE, SavTicketStatut.REJETE],
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: 5,
-      select: { id: true, reference: true, titre: true, statut: true, createdAt: true, chantier: { select: { reference: true } }, logement: { select: { batiment: true, numero: true } } },
+      select: {
+        id: true,
+        reference: true,
+        titre: true,
+        statut: true,
+        createdAt: true,
+        chantier: { select: { reference: true } },
+        logement: { select: { batiment: true, numero: true } },
+      },
     });
   }
 
@@ -256,16 +274,26 @@ export class SavService {
     await this.assertAssignee(user.companyId, dto.assignedToId);
     if (dto.logementId) {
       const ok = await this.prisma.logement.count({
-        where: { id: dto.logementId, companyId: user.companyId, chantierId: ticket.chantier?.id ?? -1 },
+        where: {
+          id: dto.logementId,
+          companyId: user.companyId,
+          chantierId: ticket.chantier?.id ?? -1,
+        },
       });
-      if (!ok) throw new BusinessException('LIEN_INVALIDE', 'Ce logement n’appartient pas au chantier du ticket.');
+      if (!ok)
+        throw new BusinessException(
+          'LIEN_INVALIDE',
+          'Ce logement n’appartient pas au chantier du ticket.',
+        );
     }
 
     // A new priority moves the due date (from the creation), unless a date is given at the same time
     // `new Date`: a date-only value ("2026-12-01") passes @IsDateString but Prisma wants a full ISO date
     const dateEcheance =
       dto.dateEcheance !== undefined
-        ? dto.dateEcheance ? new Date(dto.dateEcheance) : null
+        ? dto.dateEcheance
+          ? new Date(dto.dateEcheance)
+          : null
         : dto.priorite && dto.priorite !== ticket.priorite
           ? echeanceParDefaut(dto.priorite, ticket.createdAt)
           : undefined;
@@ -287,7 +315,12 @@ export class SavService {
   }
 
   /** prendre-en-charge / attente-client / resoudre / cloturer / rouvrir */
-  async transition(user: AuthUser, id: number, to: SavTicketStatut, dto: ResoudreSavDto & Visite = {}) {
+  async transition(
+    user: AuthUser,
+    id: number,
+    to: SavTicketStatut,
+    dto: ResoudreSavDto & Visite = {},
+  ) {
     const ticket = await this.findOne(user, id);
     SavMachine.assert(ticket.statut, to);
 
@@ -324,7 +357,11 @@ export class SavService {
       }
     });
     // Follow-up for the client (decision G of 20/10): every status change is emailed to him
-    await this.notifyClient(id, { statut: to, message: dto.visibleClient ? dto.note : null, visite: dto.visite });
+    await this.notifyClient(id, {
+      statut: to,
+      message: dto.visibleClient ? dto.note : null,
+      visite: dto.visite,
+    });
     // Satisfaction survey (once per ticket) when it is closed
     if (to === 'CLOTURE') await this.enquetes.envoyer(id);
     return this.findOne(user, id);
@@ -343,7 +380,8 @@ export class SavService {
       },
     });
     // A reply to the client shows in his online space and is emailed to him
-    if (dto.visibleClient) await this.notifyClient(id, { message: dto.contenu, visite: dto.visite });
+    if (dto.visibleClient)
+      await this.notifyClient(id, { message: dto.contenu, visite: dto.visite });
     return this.findOne(user, id);
   }
 
@@ -358,7 +396,10 @@ export class SavService {
       );
     // CDC 14.3: the subcontractor proposes a slot in his mission; the responsable validates it
     if (user.role === Role.SOUS_TRAITANT)
-      throw new BusinessException('PROPOSER_CRENEAU', 'Proposez un créneau depuis la mission : le responsable SAV le valide.');
+      throw new BusinessException(
+        'PROPOSER_CRENEAU',
+        'Proposez un créneau depuis la mission : le responsable SAV le valide.',
+      );
     const { debut, fin } = await this.assertCreneau(user, dto, undefined, id);
     const visite = creneau(debut, fin);
     await this.prisma.savIntervention.create({
@@ -391,8 +432,15 @@ export class SavService {
   async replanifierIntervention(user: AuthUser, iid: number, dto: ReplanifierInterventionDto) {
     const i = await this.intervention(user, iid, ['PLANIFIEE']);
     const technicienId =
-      user.role === Role.SOUS_TRAITANT ? user.id : (dto.technicienId ?? i.technicienId ?? undefined);
-    const { debut, fin } = await this.assertCreneau(user, { ...dto, technicienId }, iid, i.ticketId);
+      user.role === Role.SOUS_TRAITANT
+        ? user.id
+        : (dto.technicienId ?? i.technicienId ?? undefined);
+    const { debut, fin } = await this.assertCreneau(
+      user,
+      { ...dto, technicienId },
+      iid,
+      i.ticketId,
+    );
     await this.prisma.savIntervention.update({
       where: { id: iid },
       data: {
@@ -442,19 +490,17 @@ export class SavService {
     });
     await this.missions.surIntervention(iid, 'TERMINEE', dto.travaux);
     // The responsable checks the report, then resolves the ticket or plans another visit
-    return this.addNote(user, i.ticketId, { contenu: `Intervention réalisée. Travaux : ${dto.travaux}` });
+    return this.addNote(user, i.ticketId, {
+      contenu: `Intervention réalisée. Travaux : ${dto.travaux}`,
+    });
   }
 
   /** CDC SAV 4.8: the client signs the report of a finished visit, or signs with reservations. */
   async signerIntervention(user: AuthUser, iid: number, dto: SignerInterventionDto) {
     const i = await this.intervention(user, iid, ['REALISEE']);
-    if (i.signeeAt)
-      throw new BusinessException('DEJA_SIGNEE', 'Ce compte rendu est déjà signé.');
+    if (i.signeeAt) throw new BusinessException('DEJA_SIGNEE', 'Ce compte rendu est déjà signé.');
     if (!dto.accepte && !dto.reserves)
-      throw new BusinessException(
-        'RESERVES_REQUISES',
-        'Indiquez les réserves du client.',
-      );
+      throw new BusinessException('RESERVES_REQUISES', 'Indiquez les réserves du client.');
     await this.prisma.savIntervention.update({
       where: { id: iid },
       data: {
@@ -539,7 +585,12 @@ export class SavService {
   }
 
   /** Valid slot, valid technician, and no overlap with his other visits (CDC 4.5: conflicts). */
-  private async assertCreneau(user: AuthUser, dto: PlanifierInterventionDto, exclude?: number, ticketId?: number) {
+  private async assertCreneau(
+    user: AuthUser,
+    dto: PlanifierInterventionDto,
+    exclude?: number,
+    ticketId?: number,
+  ) {
     const debut = new Date(dto.debut);
     const fin = new Date(dto.fin);
     if (!(fin > debut))
@@ -590,9 +641,14 @@ export class SavService {
     const route = await this.routage(companyId, clientId, input.clientProduitId);
     const chantierId = input.chantierId ?? route.chantierId ?? undefined;
     if (!chantierId && !route.produit)
-      throw new BusinessException('CHANTIER_REQUIS', 'Choisissez le produit ou le chantier concerné.');
+      throw new BusinessException(
+        'CHANTIER_REQUIS',
+        'Choisissez le produit ou le chantier concerné.',
+      );
     if (chantierId) {
-      const ok = await this.prisma.chantier.count({ where: { id: chantierId, companyId, clientId } });
+      const ok = await this.prisma.chantier.count({
+        where: { id: chantierId, companyId, clientId },
+      });
       if (!ok) throw new BusinessException('LIEN_INVALIDE', 'Ce chantier ne vous concerne pas.');
       // Étape 2 (26/10): the client can open a ticket only after the works, within the SAV period
       await this.assertSavPossible(companyId, chantierId, false);
@@ -834,7 +890,9 @@ export class SavService {
         titre: true,
         clientId: true,
         companyId: true,
-        client: { select: { nom: true, prenom: true, email: true, telephone: true, archivedAt: true } },
+        client: {
+          select: { nom: true, prenom: true, email: true, telephone: true, archivedAt: true },
+        },
         company: { select: { nom: true } },
         sousTraitant: { select: { nom: true } },
       },
@@ -855,7 +913,12 @@ export class SavService {
         ? [clientNom, t.reference]
         : p.visite
           ? [clientNom, t.reference, p.visite]
-        : [clientNom, t.reference, p.message?.slice(0, 500) || (p.statut ? STATUT_CLIENT[p.statut] ?? p.statut : 'mise à jour')],
+          : [
+              clientNom,
+              t.reference,
+              p.message?.slice(0, 500) ||
+                (p.statut ? (STATUT_CLIENT[p.statut] ?? p.statut) : 'mise à jour'),
+            ],
       mail: savSuiviClientMail({
         clientNom,
         entreprise: t.company.nom,
@@ -908,9 +971,13 @@ export class SavService {
         : 1,
       // A housing unit of the ticket's job site (CDC 4.3)
       dto.logementId
-        ? this.prisma.logement.count({ where: { id: dto.logementId, companyId, chantierId: dto.chantierId ?? -1 } })
+        ? this.prisma.logement.count({
+            where: { id: dto.logementId, companyId, chantierId: dto.chantierId ?? -1 },
+          })
         : 1,
-      dto.equipementId ? this.prisma.equipement.count({ where: { id: dto.equipementId, companyId } }) : 1,
+      dto.equipementId
+        ? this.prisma.equipement.count({ where: { id: dto.equipementId, companyId } })
+        : 1,
     ]);
     if (checks.includes(0)) {
       throw new BusinessException(

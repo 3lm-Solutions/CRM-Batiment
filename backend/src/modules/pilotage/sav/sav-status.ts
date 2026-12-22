@@ -11,7 +11,15 @@ import { SavTicketStatut } from '../../../generated/prisma/client';
  *   a rejected ticket can be reopened (REJETE → EN_COURS).
  */
 export const SavMachine = defineStateMachine<SavTicketStatut>('SAV', 'ticket', {
-  A_QUALIFIER: ['OUVERT', 'PLANIFIE', 'EN_COURS', 'EN_ATTENTE_CLIENT', 'RESOLU', 'CLOTURE', 'REJETE'],
+  A_QUALIFIER: [
+    'OUVERT',
+    'PLANIFIE',
+    'EN_COURS',
+    'EN_ATTENTE_CLIENT',
+    'RESOLU',
+    'CLOTURE',
+    'REJETE',
+  ],
   OUVERT: ['PLANIFIE', 'EN_COURS', 'EN_ATTENTE_CLIENT', 'RESOLU', 'CLOTURE', 'REJETE'],
   PLANIFIE: ['EN_COURS', 'EN_ATTENTE_CLIENT', 'RESOLU', 'CLOTURE', 'REJETE'],
   EN_COURS: ['PLANIFIE', 'EN_ATTENTE_CLIENT', 'RESOLU', 'CLOTURE', 'REJETE'],

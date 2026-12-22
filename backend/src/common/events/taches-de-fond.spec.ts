@@ -55,6 +55,7 @@ describe('Tâches de fond (Vercel)', () => {
   it("emit() garde son retour et fait attendre l'écouteur par la réponse", async () => {
     const events = emetteurSuivi();
     const ordre: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises -- écouteur async voulu : emitAsync l’attend
     events.on('devis.signe', async () => {
       await pause(20);
       ordre.push('notification créée');
@@ -76,6 +77,7 @@ describe('Tâches de fond (Vercel)', () => {
   it('attend aussi les tâches quand la requête se termine par une erreur', async () => {
     const events = emetteurSuivi();
     let fini = false;
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises -- écouteur async voulu : emitAsync l’attend
     events.on('sav.cree', async () => {
       await pause(10);
       fini = true;
@@ -93,7 +95,7 @@ describe('Tâches de fond (Vercel)', () => {
     expect(fini).toBe(true);
   });
 
-  it('hors requête (tâche planifiée), emit() lance l’écouteur sans rien attendre', async () => {
+  it('hors requête (tâche planifiée), emit() lance l’écouteur sans rien attendre', () => {
     const events = emetteurSuivi();
     const ecouteur = jest.fn().mockResolvedValue(undefined);
     events.on('assurance.statut', ecouteur);

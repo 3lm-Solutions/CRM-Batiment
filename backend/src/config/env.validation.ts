@@ -51,7 +51,7 @@ export const envSchema = z
       .string()
       .optional()
       .transform((v) => v || undefined),
-    MAIL_FROM: z.string().default('CRM Bâtiment <noreply@crm-batiment.fr>'),
+    MAIL_FROM: z.string().default('BÂTLIA <noreply@crm-batiment.fr>'),
     RESEND_API_KEY: z
       .string()
       .optional()
@@ -63,9 +63,18 @@ export const envSchema = z
 
     // WhatsApp Cloud API (Meta) — CDC SAV 4.9. Unset: WhatsApp sends are logged « non configuré »
     // and the email goes out instead. Declared here so they reach process.env.
-    WHATSAPP_TOKEN: z.string().optional().transform((v) => v?.trim() || undefined),
-    WHATSAPP_PHONE_NUMBER_ID: z.string().optional().transform((v) => v?.trim() || undefined),
-    WHATSAPP_API_VERSION: z.string().optional().transform((v) => v?.trim() || undefined),
+    WHATSAPP_TOKEN: z
+      .string()
+      .optional()
+      .transform((v) => v?.trim() || undefined),
+    WHATSAPP_PHONE_NUMBER_ID: z
+      .string()
+      .optional()
+      .transform((v) => v?.trim() || undefined),
+    WHATSAPP_API_VERSION: z
+      .string()
+      .optional()
+      .transform((v) => v?.trim() || undefined),
 
     // Vercel Cron (deployment): secret of GET /api/v1/taches-planifiees/quotidiennes. Unset: the
     // route answers 404 (the @Cron jobs run by themselves outside Vercel).

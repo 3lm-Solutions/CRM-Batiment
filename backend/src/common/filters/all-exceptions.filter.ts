@@ -49,6 +49,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ...(details !== undefined ? { details } : {}),
     };
 
+    if (exception instanceof Prisma.PrismaClientValidationError) {
+      // Not the user's fault: a DTO let through a value the database refuses → to fix in the code
+      this.logger.warn(
+        `${request.method} ${request.originalUrl} [${request.requestId ?? '-'}] valeur refusée par Prisma : ${exception.message.split('\n').pop() ?? ''}`,
+      );
+    }
     if (status >= 500) {
       this.logger.error(
         `${request.method} ${request.originalUrl} [${request.requestId ?? '-'}]`,
@@ -84,10 +90,39 @@ export function toHttpError(exception: unknown): HttpError {
     return fromPrismaError(exception);
   }
 
-  // Unknown error: never leak internals to the client (they are logged instead)
+  // A value that passed the DTO but that Prisma refuses (e.g. a date without time sent straight
+  // to a DateTime column): the request is wrong, not the server. Logged as a bug to fix.
+  if (exception instanceof Prisma.PrismaClientValidationError) {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      message: 'Une valeur envoyée n’a pas le bon format (date, nombre…). Vérifiez le formulaire.',
+      code: 'DONNEES_INVALIDES',
+    };
+  }
+
+  // Express body parser (body too large, bad JSON, wrong charset): a 4xx meant for the client
+  const parseur = exception as { type?: unknown; status?: unknown; expose?: unknown } | null;
+  if (
+    parseur &&
+    typeof parseur.type === 'string' &&
+    parseur.type.startsWith('entity.') &&
+    typeof parseur.status === 'number' &&
+    parseur.status >= 400 &&
+    parseur.status < 500
+  ) {
+    const status = parseur.status;
+    return {
+      status,
+      message: frenchFrameworkMessage(status, (exception as Error).message ?? ''),
+      code: status === 413 ? 'CORPS_TROP_GROS' : 'REQUETE_INVALIDE',
+    };
+  }
+
+  // Unknown error: never leak internals to the client (they are logged with the request id)
   return {
     status: HttpStatus.INTERNAL_SERVER_ERROR,
-    message: 'Erreur interne du serveur',
+    message:
+      'Une erreur inattendue s’est produite. Réessayez ; si cela continue, contactez le support.',
     code: 'INTERNAL_ERROR',
   };
 }
@@ -118,20 +153,33 @@ export function frenchFrameworkMessage(
   return message;
 }
 
+/** Unique columns users can hit, in plain French (P2002). */
+const CHAMPS_UNIQUES: Record<string, string> = {
+  email: 'Cet email est déjà utilisé.',
+  siret: 'Ce SIRET est déjà utilisé.',
+  tvaIntracom: 'Ce numéro de TVA est déjà utilisé.',
+  reference: 'Cette référence est déjà utilisée.',
+  numero: 'Ce numéro est déjà utilisé.',
+  code: 'Ce code est déjà utilisé.',
+  telephone: 'Ce numéro de téléphone est déjà utilisé.',
+  nom: 'Ce nom est déjà utilisé.',
+  libelle: 'Ce libellé est déjà utilisé.',
+};
+
 function fromPrismaError(error: Prisma.PrismaClientKnownRequestError): HttpError {
   switch (error.code) {
     case 'P2002': {
       const target = error.meta?.target;
       const fields = Array.isArray(target)
-        ? target.join(', ')
+        ? target.map(String)
         : typeof target === 'string'
-          ? target
-          : '';
+          ? target.split(/[_,\s]+/)
+          : [];
+      // The user sees the field in plain French, never a column or index name
+      const champ = fields.map((f) => CHAMPS_UNIQUES[f]).find(Boolean);
       return {
         status: HttpStatus.CONFLICT,
-        message: fields
-          ? `Un enregistrement avec cette valeur existe déjà (${fields}).`
-          : 'Un enregistrement avec cette valeur existe déjà.',
+        message: champ ?? 'Un enregistrement avec cette valeur existe déjà.',
         code: 'DUPLICATE',
       };
     }
@@ -147,12 +195,20 @@ function fromPrismaError(error: Prisma.PrismaClientKnownRequestError): HttpError
     // 28/10: the code expects a table / column the database does not have yet (migration not run)
     case 'P2021':
     case 'P2022':
-      return {
-        status: HttpStatus.INTERNAL_SERVER_ERROR,
-        message:
-          'Base de données pas à jour : lancez « pnpm db:deploy » dans le dossier backend, puis redémarrez.',
-        code: 'BASE_PAS_A_JOUR',
-      };
+      // In production the users can do nothing about it: no command in the message (logged)
+      return process.env.NODE_ENV === 'production'
+        ? {
+            status: HttpStatus.SERVICE_UNAVAILABLE,
+            message:
+              'Service momentanément indisponible (mise à jour en cours). Réessayez dans quelques minutes.',
+            code: 'BASE_PAS_A_JOUR',
+          }
+        : {
+            status: HttpStatus.INTERNAL_SERVER_ERROR,
+            message:
+              'Base de données pas à jour : lancez « pnpm db:deploy » dans le dossier backend, puis redémarrez.',
+            code: 'BASE_PAS_A_JOUR',
+          };
     case 'P2000':
       return {
         status: HttpStatus.BAD_REQUEST,

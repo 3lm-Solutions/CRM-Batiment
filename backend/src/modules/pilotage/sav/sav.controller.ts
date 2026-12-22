@@ -95,7 +95,9 @@ export class SavController {
 
   /** Before ':id'. Overdue tickets, share solved on time, average delay (scoped like the list). */
   @Get('retards/stats')
-  @ApiOperation({ summary: 'Échéances et retards : tickets en retard, taux dans les délais, retard moyen' })
+  @ApiOperation({
+    summary: 'Échéances et retards : tickets en retard, taux dans les délais, retard moyen',
+  })
   retardsStats(@CurrentUser() user: AuthUser, @Query('jours') jours?: string) {
     const n = Number(jours);
     return this.retards.stats(user, Number.isInteger(n) && n > 0 && n <= 730 ? n : 90);
@@ -113,7 +115,9 @@ export class SavController {
 
   /** Before ':id'. Open tickets of the same client / job site (duplicate warning). */
   @Get('doublons')
-  @ApiOperation({ summary: 'Tickets encore ouverts pour ce client / chantier (détection des doublons)' })
+  @ApiOperation({
+    summary: 'Tickets encore ouverts pour ce client / chantier (détection des doublons)',
+  })
   doublons(@CurrentUser() user: AuthUser, @Query() query: SavDoublonsQueryDto) {
     return this.sav.doublons(user, query.clientId, query.chantierId, query.logementId);
   }
@@ -141,7 +145,9 @@ export class SavController {
   // ── interventions (CDC SAV 4.5 / 11) ──
   @Roles(...SAV_ACCES, Role.SOUS_TRAITANT)
   @Post(':id/interventions')
-  @ApiOperation({ summary: 'Planifier une intervention (technicien, créneau) — le client reçoit la date' })
+  @ApiOperation({
+    summary: 'Planifier une intervention (technicien, créneau) — le client reçoit la date',
+  })
   planifierIntervention(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,

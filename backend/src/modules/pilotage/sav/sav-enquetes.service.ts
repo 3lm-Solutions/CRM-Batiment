@@ -51,12 +51,15 @@ export class SavEnquetesService {
           titre: true,
           enquete: { select: { id: true } },
           clientId: true,
-          client: { select: { nom: true, prenom: true, email: true, telephone: true, archivedAt: true } },
+          client: {
+            select: { nom: true, prenom: true, email: true, telephone: true, archivedAt: true },
+          },
           company: { select: { nom: true } },
         },
       });
       // One survey per ticket: a ticket reopened then closed again is not surveyed twice
-      if (!t || t.enquete || (!t.client.email && !t.client.telephone) || t.client.archivedAt) return;
+      if (!t || t.enquete || (!t.client.email && !t.client.telephone) || t.client.archivedAt)
+        return;
 
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(Date.now() + ENQUETE_VALIDITE_JOURS * 86_400_000);

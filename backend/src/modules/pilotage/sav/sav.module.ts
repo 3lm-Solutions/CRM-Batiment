@@ -19,8 +19,23 @@ import { PublicSavEnqueteController } from './public-sav-enquete.controller';
  */
 @Module({
   imports: [UploadMulterModule],
-  controllers: [SavController, SavMissionsController, SavPlanningController, SavIndicateursController, PublicSavEnqueteController],
-  providers: [SavService, SavEnquetesService, SavRetardsService, SavDashboardService, SavExportService, SavMissionsService, SavPlanningService, SavIndicateursService],
+  controllers: [
+    SavController,
+    SavMissionsController,
+    SavPlanningController,
+    SavIndicateursController,
+    PublicSavEnqueteController,
+  ],
+  providers: [
+    SavService,
+    SavEnquetesService,
+    SavRetardsService,
+    SavDashboardService,
+    SavExportService,
+    SavMissionsService,
+    SavPlanningService,
+    SavIndicateursService,
+  ],
   exports: [SavService, SavMissionsService],
 })
 export class SavModule {}

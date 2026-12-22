@@ -38,7 +38,8 @@ describe('Recherche d’entreprise (e2e)', () => {
   beforeAll(async () => {
     const vraiFetch = globalThis.fetch;
     jest.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
-      if (!String(url).includes(ANNUAIRE)) return vraiFetch(url, init);
+      const adresse = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      if (!adresse.includes(ANNUAIRE)) return vraiFetch(url, init);
       if (annuaireEnPanne) return Promise.reject(new Error('panne'));
       return Promise.resolve(new Response(JSON.stringify(reponseAnnuaire), { status: 200 }));
     });

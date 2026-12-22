@@ -1,0 +1,1565 @@
+BÂTLIA — LISTE DES ENDPOINTS DE L'API
+======================================================================
+
+473 routes, générées depuis le code du backend (branche gara + livraison du 22/12).
+
+Base : https://<votre-api>.vercel.app/api/v1   (en local : http://localhost:3000/api/v1)
+Documentation interactive (hors production) : http://localhost:3000/api/docs (Swagger)
+
+Authentification
+  - Connexion : POST /api/v1/auth/login  { email, password }  → accessToken (JWT)
+  - Ensuite, chaque appel envoie l'en-tête :  Authorization: Bearer <accessToken>
+  - Mobile : jeton de renouvellement (POST /api/v1/auth/refresh), session de 60 jours par défaut
+
+Rôles
+  ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT, FOURNISSEUR, RESPONSABLE_SAV, AGENT_SAV
+  PUBLIC = sans compte (liens envoyés au client, chatbot, santé de l'API)
+  Une route sans rôle déclaré est refusée à tout le monde (sécurité par défaut).
+
+Erreurs : toujours au format
+  { statusCode, error, message, code?, path, timestamp, requestId }
+  Messages en français. Liste complète : backend/docs/MESSAGES-ERREUR.md
+
+Pagination des listes : ?page=1&limit=20 (100 au plus) ; recherche : ?search=…
+
+
+── Assistant IA — base de connaissances ──────────────────────────────
+GET    /api/v1/assistant/connaissances
+       Liste — connaissances
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/assistant/connaissances
+       Créer — connaissances
+       Rôles : ADMIN
+DELETE /api/v1/assistant/connaissances/:id
+       Supprimer — connaissances
+       Rôles : ADMIN
+PATCH  /api/v1/assistant/connaissances/:id
+       Modifier — connaissances
+       Rôles : ADMIN
+GET    /api/v1/assistant/connaissances/categories
+       Categories (categories)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/assistant/connaissances/recherche
+       Tester : quels documents l’assistant utiliserait pour cette question
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Assistant IA — chatbot public ─────────────────────────────────────
+POST   /api/v1/public/assistant/sessions
+       Start (sessions)
+       Rôles : PUBLIC
+GET    /api/v1/public/assistant/sessions/:id
+       History (sessions)
+       Rôles : PUBLIC
+POST   /api/v1/public/assistant/sessions/:id/coordonnees
+       Formulaire structuré « Demander un devis »
+       Rôles : PUBLIC
+POST   /api/v1/public/assistant/sessions/:id/feedback
+       Feedback (feedback)
+       Rôles : PUBLIC
+POST   /api/v1/public/assistant/sessions/:id/messages
+       Message (messages)
+       Rôles : PUBLIC
+
+── Assistant IA — prospects ──────────────────────────────────────────
+GET    /api/v1/assistant/prospects
+       Liste — prospects
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/assistant/prospects/:id
+       Détail — prospects
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PATCH  /api/v1/assistant/prospects/:id
+       Modifier — prospects
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/assistant/prospects/:id/qualifier
+       Transformer en demande de devis (client retrouvé ou créé)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/assistant/prospects/:id/rejeter
+       Rejeter (rejeter)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/assistant/prospects/:id/rouvrir
+       Rouvrir (rouvrir)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/assistant/prospects/emails/relever
+       Lire maintenant les emails non lus de la boîte (sinon automatique)
+       Rôles : ADMIN
+GET    /api/v1/assistant/prospects/emails/statut
+       Boîte mail des prospects : configurée ?, dernier relevé (22/10)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/assistant/prospects/erreurs
+       Journal des erreurs IA et des réponses bloquées
+       Rôles : ADMIN
+GET    /api/v1/assistant/prospects/statistiques
+       Statistiques — statistiques
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Audit ─────────────────────────────────────────────────────────────
+GET    /api/v1/audit
+       Historique des modifications (prix, signatures, devis, factures)
+       Rôles : ADMIN
+GET    /api/v1/audit/:entite/:entiteId
+       Historique d’un élément, ex. /audit/Devis/42
+       Rôles : ADMIN
+
+── Authentification ──────────────────────────────────────────────────
+POST   /api/v1/auth/change-password
+       Changer son mot de passe
+       Rôles : ALL_ROLES
+POST   /api/v1/auth/forgot-password
+       Demander un code de réinitialisation (réponse identique si l’email est inconnu)
+       Rôles : PUBLIC
+POST   /api/v1/auth/login
+       Connexion
+       Rôles : PUBLIC
+POST   /api/v1/auth/logout
+       Mobile : déconnexion (jeton de rafraîchissement révoqué, plus de push sur ce téléphone)
+       Rôles : PUBLIC
+GET    /api/v1/auth/me
+       Mon profil
+       Rôles : ALL_ROLES
+PATCH  /api/v1/auth/me
+       Modifier mon profil (changer d’email exige le mot de passe)
+       Rôles : ALL_ROLES
+DELETE /api/v1/auth/me/signature
+       Supprimer ma signature
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/auth/me/signature
+       Ma signature (conseiller)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PUT    /api/v1/auth/me/signature
+       Enregistrer / remplacer ma signature
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/auth/refresh
+       Mobile : nouveau token avec le jeton de rafraîchissement (qui est remplacé)
+       Rôles : PUBLIC
+POST   /api/v1/auth/reset-password
+       Choisir un nouveau mot de passe avec le code reçu
+       Rôles : PUBLIC
+POST   /api/v1/auth/verify-reset-code
+       Vérifier un code (5 essais max, puis le code est détruit)
+       Rôles : PUBLIC
+
+── Catalogue ─────────────────────────────────────────────────────────
+GET    /api/v1/catalogue/tree
+       Catalogue actif en arbre (catégories → sous-catégories → prestations → options → choix)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/catalogue/validation
+       Contrôle de cohérence du catalogue (erreurs et avertissements)
+       Rôles : ADMIN
+
+── Catalogue — catégories ────────────────────────────────────────────
+GET    /api/v1/catalogue/categories
+       Catégories avec leurs sous-catégories et nombres de prestations
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/catalogue/categories
+       Créer — categories
+       Rôles : ADMIN
+DELETE /api/v1/catalogue/categories/:id
+       Suppression (409 si des prestations l’utilisent — désactiver plutôt)
+       Rôles : ADMIN
+PATCH  /api/v1/catalogue/categories/:id
+       Modifier — categories
+       Rôles : ADMIN
+POST   /api/v1/catalogue/categories/:id/sous-categories
+       Create sous categorie (sous categories)
+       Rôles : ADMIN
+DELETE /api/v1/catalogue/sous-categories/:id
+       Remove sous categorie (sous categories)
+       Rôles : ADMIN
+PATCH  /api/v1/catalogue/sous-categories/:id
+       Update sous categorie (sous categories)
+       Rôles : ADMIN
+
+── Catalogue — main d’œuvre ──────────────────────────────────────────
+GET    /api/v1/catalogue/services-mo
+       Liste — services mo
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/catalogue/services-mo
+       Créer — services mo
+       Rôles : ADMIN
+DELETE /api/v1/catalogue/services-mo/:id
+       Supprimer — services mo
+       Rôles : ADMIN
+GET    /api/v1/catalogue/services-mo/:id
+       Détail — services mo
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/catalogue/services-mo/:id
+       Modifier — services mo
+       Rôles : ADMIN
+
+── Catalogue — matériaux ─────────────────────────────────────────────
+GET    /api/v1/catalogue/materiaux
+       Liste — materiaux
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/catalogue/materiaux
+       Créer — materiaux
+       Rôles : ADMIN
+DELETE /api/v1/catalogue/materiaux/:id
+       Suppression (409 si utilisé dans un devis ou une composition — désactiver plutôt)
+       Rôles : ADMIN
+GET    /api/v1/catalogue/materiaux/:id
+       Détail — materiaux
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/catalogue/materiaux/:id
+       Modifier (un changement de prix est historisé)
+       Rôles : ADMIN
+
+── Catalogue — options et choix ──────────────────────────────────────
+DELETE /api/v1/catalogue/choix/:id
+       Remove choix (choix)
+       Rôles : ADMIN
+PATCH  /api/v1/catalogue/choix/:id
+       Update choix (choix)
+       Rôles : ADMIN
+PUT    /api/v1/catalogue/choix/:id/compositions
+       Composition propre à un choix
+       Rôles : ADMIN
+DELETE /api/v1/catalogue/options/:id
+       Remove option (options)
+       Rôles : ADMIN
+PATCH  /api/v1/catalogue/options/:id
+       Update option (options)
+       Rôles : ADMIN
+POST   /api/v1/catalogue/options/:id/choix
+       Create choix (choix)
+       Rôles : ADMIN
+POST   /api/v1/catalogue/prestations/:id/options
+       Create option (options)
+       Rôles : ADMIN
+
+── Catalogue — prestations ───────────────────────────────────────────
+GET    /api/v1/catalogue/prestations
+       Liste — prestations
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/catalogue/prestations
+       Créer — prestations
+       Rôles : ADMIN
+DELETE /api/v1/catalogue/prestations/:id
+       Suppression (409 si utilisée dans un devis — désactiver plutôt)
+       Rôles : ADMIN
+GET    /api/v1/catalogue/prestations/:id
+       Détail : composition, options, choix et leurs compositions
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/catalogue/prestations/:id
+       Modifier (un changement de prix est historisé ; actif: false pour désactiver)
+       Rôles : ADMIN
+POST   /api/v1/catalogue/prestations/:id/chiffrage
+       Chiffrer une quantité avec des choix d’options
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PUT    /api/v1/catalogue/prestations/:id/compositions
+       Remplacer la composition de base (liste complète, opération atomique)
+       Rôles : ADMIN
+
+── Chantiers ─────────────────────────────────────────────────────────
+GET    /api/v1/chantiers
+       Liste (chef de chantier : ses chantiers uniquement)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/chantiers
+       Chantier hors devis (les chantiers issus d’un devis sont créés à la signature)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/chantiers/:id
+       Supprimer — chantiers
+       Rôles : ADMIN
+GET    /api/v1/chantiers/:id
+       Détail — chantiers
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/chantiers/:id
+       Modifier — chantiers
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+PUT    /api/v1/chantiers/:id/acces-sous-traitants
+       Comptes sous-traitants qui voient ce chantier dans leur portail
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:id/annuler
+       Annuler (annuler)
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/chantiers/:id/cloturer
+       Cloturer (cloturer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/chantiers/:id/demarrer
+       Demarrer (demarrer)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:id/documents
+       Add document (documents)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/chantiers/:id/documents/:documentId
+       Remove document (documents)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/chantiers/:id/plan-2d
+       Remove plan (plan 2d)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+PUT    /api/v1/chantiers/:id/plan-2d
+       Save plan (plan 2d)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:id/reprendre
+       Reprendre (reprendre)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:id/suspendre
+       Suspendre (suspendre)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:id/terminer
+       Terminer (terminer)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/import
+       Import CSV de chantiers (client, adresse, description, chef, debut, fin, notes) — ?simulation=1 pour un essai
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Chantiers — tâches ────────────────────────────────────────────────
+GET    /api/v1/chantiers/:chantierId/taches
+       Liste — taches
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/taches
+       Créer — taches
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/chantiers/:chantierId/taches/:tacheId
+       Supprimer — taches
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/chantiers/:chantierId/taches/:tacheId
+       Modifier — taches
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/taches/:tacheId/checklist
+       Ajouter un point à cocher (l’avancement de la tâche suit la checklist)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/chantiers/:chantierId/taches/:tacheId/checklist/:itemId
+       Supprimer — checklist
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/chantiers/:chantierId/taches/:tacheId/checklist/:itemId
+       Modifier — checklist
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/chantiers/:chantierId/taches/:tacheId/commentaires
+       Fil de commentaires d’une tâche (plus ancien d’abord)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/taches/:tacheId/commentaires
+       Ajouter un commentaire (les intervenants et le chef sont notifiés)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+
+── Clients ───────────────────────────────────────────────────────────
+GET    /api/v1/clients
+       Liste paginée (actifs par défaut, ?archived=true pour les archivés)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/clients
+       Créer — clients
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+DELETE /api/v1/clients/:id
+       Suppression définitive — uniquement un client sans historique (sinon archiver)
+       Rôles : ADMIN
+GET    /api/v1/clients/:id
+       Fiche client + dernières demandes, devis et chantiers
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/clients/:id
+       Modifier — clients
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/clients/:id/archive
+       Archive (archive)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/clients/:id/unarchive
+       Unarchive (unarchive)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/clients/doublons
+       Clients existants avec le même téléphone ou le même email
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/clients/recherche-entreprise
+       Clients et établissements (annuaire officiel) pour un SIREN, un SIRET ou une TVA
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+
+── Commandes fournisseur ─────────────────────────────────────────────
+GET    /api/v1/commandes-fournisseur
+       Liste — commandes fournisseur
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT
+POST   /api/v1/commandes-fournisseur
+       Commande manuelle : un fournisseur et ses matériaux (prix du catalogue)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/commandes-fournisseur/:id
+       Détail — commandes fournisseur
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT
+PATCH  /api/v1/commandes-fournisseur/:id
+       Modifier — commandes fournisseur
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/commandes-fournisseur/:id/annuler
+       Annuler (annuler)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/commandes-fournisseur/:id/cloturer
+       Cloturer (cloturer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/commandes-fournisseur/:id/envoyer
+       Envoyer le bon de commande au fournisseur par email
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/commandes-fournisseur/:id/expediee
+       Expediee (expediee)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PUT    /api/v1/commandes-fournisseur/:id/lignes
+       Ajuster les quantités avant envoi (ex. arrondir au sac complet)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/commandes-fournisseur/:id/receptions
+       Réceptionner une livraison (partielle ou totale) — met le stock à jour
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT
+GET    /api/v1/receptions
+       Livraisons reçues (filtre statutControle=A_VERIFIER : onglet « Commandes » des validations)
+       Rôles : ADMIN, ASSISTANTE
+GET    /api/v1/receptions/:id
+       Une livraison : quantités reçues, écarts, photos du bon de livraison
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT
+POST   /api/v1/receptions/:id/fichiers
+       Ajouter la photo du bon de livraison ou d’un article manquant / abîmé (image ou PDF)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT
+POST   /api/v1/receptions/:id/refuser
+       Refuser la livraison (motif obligatoire) : l’auteur est prévenu
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/receptions/:id/valider
+       Accepter la livraison et ses écarts
+       Rôles : ADMIN, ASSISTANTE
+
+── Demandes de devis ─────────────────────────────────────────────────
+GET    /api/v1/demandes-devis
+       Liste — demandes devis
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/demandes-devis
+       Créer — demandes devis
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/demandes-devis/:id
+       Supprimer — demandes devis
+       Rôles : ADMIN, TECHNICO
+GET    /api/v1/demandes-devis/:id
+       Détail — demandes devis
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PATCH  /api/v1/demandes-devis/:id
+       Modifier — demandes devis
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/demandes-devis/:id/convertir-en-devis
+       P0.1 — créer le devis brouillon (idempotent : renvoie le même devis si déjà converti)
+       Rôles : ADMIN, TECHNICO
+POST   /api/v1/demandes-devis/:id/fichiers
+       Joindre une photo ou une note vocale à la demande (mobile)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/demandes-devis/:id/fichiers/:pieceId
+       Retirer une pièce jointe
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/demandes-devis/:id/perdre
+       Perdre (perdre)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/demandes-devis/:id/prendre-en-charge
+       Prendre en charge (prendre en charge)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/demandes-devis/:id/qualifier
+       Qualifier (qualifier)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/demandes-devis/:id/reouvrir
+       Reouvrir (reouvrir)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Demandes de démo ──────────────────────────────────────────────────
+GET    /api/v1/demo-requests
+       Liste — demo requests
+       Rôles : ADMIN, TECHNICO
+GET    /api/v1/demo-requests/:id
+       Détail — demo requests
+       Rôles : ADMIN, TECHNICO
+PATCH  /api/v1/demo-requests/:id
+       Modifier — demo requests
+       Rôles : ADMIN, TECHNICO
+POST   /api/v1/demo-requests/:id/annuler
+       Annuler (annuler)
+       Rôles : ADMIN, TECHNICO
+POST   /api/v1/demo-requests/:id/contacter
+       Contacter (contacter)
+       Rôles : ADMIN, TECHNICO
+POST   /api/v1/demo-requests/:id/planifier
+       Planifier (planifier)
+       Rôles : ADMIN, TECHNICO
+POST   /api/v1/demo-requests/:id/terminer
+       Terminer (terminer)
+       Rôles : ADMIN, TECHNICO
+
+── Demandes de démo — formulaire public ──────────────────────────────
+POST   /api/v1/public/demo-requests
+       Formulaire « Demander une démo » (limité, anti-robot)
+       Rôles : PUBLIC
+
+── Devis ─────────────────────────────────────────────────────────────
+GET    /api/v1/devis
+       Liste (chef de chantier : devis de ses chantiers, sans montants)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/devis
+       Créer — devis
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/devis/:id
+       Supprimer un brouillon jamais envoyé, ou un devis annulé sans facture / commande / chantier
+       Rôles : ADMIN
+GET    /api/v1/devis/:id
+       Détail (coûts et marge pour le bureau ; vue chantier pour le chef)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/devis/:id
+       Modifier TVA / notes (brouillon ou révision uniquement)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/annuler
+       Annuler (annuler)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/demander-signature
+       Envoyer le lien de signature (code à usage unique par email)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/dupliquer
+       Dupliquer (dupliquer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/envoyer
+       Envoyer au client (lien de validation par email)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/lien-whatsapp
+       Lien de validation à partager par WhatsApp (lien wa.me, rien n’est envoyé)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/devis/:id/pdf
+       PDF du devis (prix de vente uniquement, QR de vérification)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/refuser
+       Refus du client constaté par l’équipe (motif obligatoire)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/remettre
+       Remis en main propre : ENVOYE / RENVOYE sans email
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/renvoyer-lien
+       Renvoyer lien (renvoyer lien)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/reviser
+       Nouvelle version (les liens déjà envoyés sont annulés)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/signature-papier
+       Déposer le scan / la photo du devis signé sur papier → SIGNE_PAPIER
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/signature-papier/rejeter
+       ADMIN : signature papier refusée → statut précédent, avec le motif
+       Rôles : ADMIN
+POST   /api/v1/devis/:id/signature-papier/valider
+       ADMIN : signature papier conforme → SIGNE
+       Rôles : ADMIN
+POST   /api/v1/devis/:id/signer-conseiller
+       Signature du conseiller (verbal: true pour un accord oral du client)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/:id/signer-sur-place
+       Signature du client sur le téléphone du conseiller → SIGNE (mobile)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/devis/:id/versions
+       Versions (versions)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/devis/brouillon-chef
+       Chef de chantier : commencer un brouillon pour le Devis IA (client de ses chantiers ou prospect envoyé), sans prix
+       Rôles : CHEF_CHANTIER
+GET    /api/v1/devis/verifier-qr
+       Vérifier le QR code imprimé sur un devis (authentique, version à jour)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Devis — lien client (public) ──────────────────────────────────────
+GET    /api/v1/public/devis/:token
+       Devis vu par le client (sans coûts ni marges) + actions possibles
+       Rôles : PUBLIC
+POST   /api/v1/public/devis/:token/accepter
+       Accepter (accepter)
+       Rôles : PUBLIC
+POST   /api/v1/public/devis/:token/code
+       Recevoir le code de signature par email
+       Rôles : PUBLIC
+POST   /api/v1/public/devis/:token/code/verifier
+       Verifier code (verifier)
+       Rôles : PUBLIC
+POST   /api/v1/public/devis/:token/refuser
+       Refuser (refuser)
+       Rôles : PUBLIC
+POST   /api/v1/public/devis/:token/signer
+       Signer (signer)
+       Rôles : PUBLIC
+
+── Devis — lignes ────────────────────────────────────────────────────
+POST   /api/v1/devis/:devisId/lignes
+       Ajouter une ligne (prestation du catalogue + choix, ou ligne libre)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/devis/:devisId/lignes/:ligneId
+       Supprimer — lignes
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PATCH  /api/v1/devis/:devisId/lignes/:ligneId
+       Modifier — lignes
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PUT    /api/v1/devis/:devisId/lignes/ordre
+       Reorder (ordre)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── devis-ia ──────────────────────────────────────────────────────────
+POST   /api/v1/devis/:devisId/ia/appliquer
+       Ajouter au devis les lignes retenues (une seule transaction)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/devis/:devisId/ia/proposer
+       Proposer des lignes du catalogue à partir d’une description (rien n’est enregistré)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/devis/:devisId/ia/proposer-photo
+       Proposer des lignes du catalogue à partir de 1 à 3 photos du chantier (photos non conservées)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/devis/:devisId/ia/transcrire
+       Transcrire un enregistrement vocal en texte (Whisper ; audio non conservé)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+
+── Démo en ligne (bac à sable) ───────────────────────────────────────
+GET    /api/v1/public/demo
+       Cette instance est-elle la démo ? (comptes proposés, heure de réinitialisation)
+       Rôles : PUBLIC
+POST   /api/v1/public/demo/connexion
+       Démo uniquement : session pour le rôle choisi, sans mot de passe (404 hors démo)
+       Rôles : PUBLIC
+
+── Dépenses ──────────────────────────────────────────────────────────
+GET    /api/v1/depenses
+       Dépenses (le chef : les siennes, sans montants)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/depenses
+       Envoyer une facture fournisseur lue sur le téléphone : dépense en brouillon, le bureau est prévenu
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/depenses/:id
+       Supprimer une dépense encore en brouillon (et ses photos)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/depenses/:id
+       Une dépense avec ses photos
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/depenses/:id
+       Corriger une dépense encore en brouillon
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/depenses/:id/fichiers
+       Ajouter une page de la facture (brouillon seulement)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/depenses/:id/refuser
+       Refuser la dépense (motif obligatoire) : l’auteur est prévenu
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/depenses/:id/valider
+       Valider la dépense (onglet « Factures » des validations)
+       Rôles : ADMIN, ASSISTANTE
+GET    /api/v1/validations/compteurs
+       Nombre d’éléments à vérifier : signatures papier (admin), livraisons avec écarts, dépenses
+       Rôles : ADMIN, ASSISTANTE
+
+── Entreprise ────────────────────────────────────────────────────────
+GET    /api/v1/company
+       Coordonnées de l’entreprise (en-têtes de devis et factures)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/company
+       Update profile (company)
+       Rôles : ADMIN
+GET    /api/v1/company/settings
+       Réglages de chiffrage : TVA, acompte, marge cible, seuil d’alerte, arrondi
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/company/settings
+       Update settings (settings)
+       Rôles : ADMIN
+
+── Espace client ─────────────────────────────────────────────────────
+GET    /api/v1/clients/:clientId/espace/apercu
+       Voir l’espace du client tel qu’il le voit (lecture seule, sans lien)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/clients/:clientId/espace/apercu/avancement/:photoId
+       Apercu photo avancement (avancement)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/clients/:clientId/espace/apercu/devis/:id
+       Apercu devis (devis)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/clients/:clientId/espace/apercu/factures/:id
+       Apercu facture (factures)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/clients/:clientId/espace/apercu/photos/:fichierId
+       Apercu photo (photos)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/clients/:clientId/espace/lien
+       Envoyer au client le lien de son espace (les liens précédents sont désactivés)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/clients/:clientId/espace/liens
+       Désactiver tous les liens de ce client
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/clients/:clientId/espace/liens
+       Liens (liens)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Espace client (public) ────────────────────────────────────────────
+GET    /api/v1/public/espace-client/:token
+       View (espace client)
+       Rôles : PUBLIC
+GET    /api/v1/public/espace-client/:token/avancement/:photoId
+       Une photo avant / après validée d’un de vos chantiers
+       Rôles : PUBLIC
+GET    /api/v1/public/espace-client/:token/devis/:id
+       Devis (devis)
+       Rôles : PUBLIC
+GET    /api/v1/public/espace-client/:token/factures/:id
+       Facture (factures)
+       Rôles : PUBLIC
+GET    /api/v1/public/espace-client/:token/photos/:fichierId
+       Une photo d’un de vos tickets SAV
+       Rôles : PUBLIC
+POST   /api/v1/public/espace-client/:token/retours
+       Commenter une tâche / une photo, ou signaler un problème (alerte) pendant les travaux
+       Rôles : PUBLIC
+POST   /api/v1/public/espace-client/:token/sav
+       Signaler un problème, avec photos si besoin (ouvre un ticket SAV)
+       Rôles : PUBLIC
+POST   /api/v1/public/espace-client/:token/sav/:id/messages
+       Repondre (messages)
+       Rôles : PUBLIC
+
+── factures ──────────────────────────────────────────────────────────
+POST   /api/v1/devis/:devisId/factures/finale
+       Facture finale (déduit acomptes et situations émis)
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/devis/:devisId/factures/situation
+       Situation de travaux (avancement cumulé en %)
+       Rôles : ADMIN, ASSISTANTE
+GET    /api/v1/factures
+       Liste — factures
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/factures/:id
+       Supprimer un brouillon (une facture émise ne se supprime jamais)
+       Rôles : ADMIN, ASSISTANTE
+GET    /api/v1/factures/:id
+       Détail — factures
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PATCH  /api/v1/factures/:id
+       Modifier — factures
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/factures/:id/annuler
+       Brouillon : annulé. Émise : un avoir est émis automatiquement.
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/factures/:id/emettre
+       Émettre : numéro attribué, coordonnées figées, plus modifiable
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/factures/:id/envoyer
+       Envoyer (envoyer)
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/factures/:id/lignes
+       Add ligne (lignes)
+       Rôles : ADMIN, ASSISTANTE
+DELETE /api/v1/factures/:id/lignes/:ligneId
+       Remove ligne (lignes)
+       Rôles : ADMIN, ASSISTANTE
+PATCH  /api/v1/factures/:id/lignes/:ligneId
+       Update ligne (lignes)
+       Rôles : ADMIN, ASSISTANTE
+POST   /api/v1/factures/:id/payer
+       Payer (payer)
+       Rôles : ADMIN, ASSISTANTE
+GET    /api/v1/factures/:id/pdf
+       PDF de la facture
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Factures (public) ─────────────────────────────────────────────────
+GET    /api/v1/public/factures/:token
+       Facture émise, en lecture seule (lien / QR code imprimé sur la facture)
+       Rôles : PUBLIC
+
+── Fichiers ──────────────────────────────────────────────────────────
+POST   /api/v1/fichiers
+       Déposer un fichier (JPG, PNG, WebP, PDF)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/fichiers/:id
+       Meta (fichiers)
+       Rôles : ALL_ROLES
+GET    /api/v1/fichiers/:id/contenu
+       Download (contenu)
+       Rôles : ALL_ROLES
+
+── Fournisseurs ──────────────────────────────────────────────────────
+GET    /api/v1/fournisseurs
+       Liste — fournisseurs
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/fournisseurs
+       Créer — fournisseurs
+       Rôles : ADMIN
+DELETE /api/v1/fournisseurs/:id
+       Suppression définitive (409 si le fournisseur a des commandes)
+       Rôles : ADMIN
+GET    /api/v1/fournisseurs/:id
+       Fiche fournisseur + matériaux fournis
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PATCH  /api/v1/fournisseurs/:id
+       Modifier (actif: false pour désactiver)
+       Rôles : ADMIN
+PUT    /api/v1/fournisseurs/:id/compte
+       Lier le compte du portail fournisseur (null = délier)
+       Rôles : ADMIN
+PUT    /api/v1/fournisseurs/:id/materiaux
+       Matériaux fournis : la liste remplace l’actuelle (un matériau = un fournisseur)
+       Rôles : ADMIN
+
+── Garanties et réserves ─────────────────────────────────────────────
+POST   /api/v1/chantiers/:id/garanties/legales
+       Crée parfait achèvement, biennale et décennale à partir de la réception
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/garanties
+       List garanties (garanties)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/garanties
+       Create garantie (garanties)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+DELETE /api/v1/garanties/:id
+       Remove garantie (garanties)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/garanties/:id
+       Update garantie (garanties)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/garanties/:id/documents
+       Ajouter documents (documents)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+DELETE /api/v1/garanties/:id/documents/:fid
+       Supprimer document (documents)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/garanties/resume
+       Resume (resume)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/reserves
+       List reserves (reserves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/reserves
+       Create reserve (reserves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+DELETE /api/v1/reserves/:id
+       Remove reserve (reserves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/reserves/:id
+       Update reserve (reserves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/reserves/:id/lever
+       Lever (lever)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/reserves/:id/preuves
+       Ajouter preuves (preuves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+DELETE /api/v1/reserves/:id/preuves/:fid
+       Supprimer preuve (preuves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/reserves/:id/rouvrir
+       Rouvrir (rouvrir)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/reserves/options
+       Reserve options (options)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/sav/:id/garantie
+       Pour ticket (garantie)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/garantie
+       Décision du responsable SAV : couvert ou hors garantie, avec justification
+       Rôles : ADMIN, RESPONSABLE_SAV
+
+── Health ────────────────────────────────────────────────────────────
+GET    /api/v1/health
+       Vérifie que l'API et la base de données répondent
+       Rôles : PUBLIC
+
+── IA — lecture de documents (OCR) ───────────────────────────────────
+POST   /api/v1/ocr/bon-livraison
+       Lire la photo d’un bon de livraison : articles, quantités, ligne de commande correspondante (rien n’est enregistré)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, SOUS_TRAITANT
+POST   /api/v1/ocr/facture-fournisseur
+       Lire la photo d’une facture fournisseur : fournisseur, numéro, date, HT / TVA / TTC, champs douteux (rien n’est enregistré)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+
+── Installateur ──────────────────────────────────────────────────────
+GET    /api/v1/installateur/missions
+       Mes missions (filtre : PROPOSEES, EN_COURS, TERMINEES)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/installateur/missions/:id
+       Une mission : client, adresse, articles sans prix, dates, livraisons, chronologie
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/accepter
+       Accepter la mission (le bureau est prévenu)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/avancer
+       Passer à l’étape suivante (Pose, puis Finitions) — une photo de l’étape au moins
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/dates/confirmer
+       Confirmer la date souhaitée par le bureau
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/dates/proposer
+       Proposer une autre date (le bureau l’accepte)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/etapes/:etape/photos
+       Photos de l’étape en cours (LIVRAISON, POSE, FINITIONS)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/installateur/missions/:id/pv
+       PV de fin de travaux à imprimer (PDF avec QR code)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/pv
+       Envoyer le PV signé scanné : QR bon → terminé ; sans QR → à vérifier par le bureau
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/refuser
+       Refuser la mission (motif obligatoire, le bureau est prévenu)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/installateur/missions/:id/signalements
+       Signaler une réserve, un retard ou un incident (le bureau est prévenu)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/installateur/pv/verifier
+       Vérifier le QR code lu sur un PV imprimé
+       Rôles : SOUS_TRAITANT
+
+── Installations déléguées ───────────────────────────────────────────
+GET    /api/v1/installations
+       Installations déléguées (filtres : étape, en retard, alerte livraison) — retards en premier
+       Rôles : GESTION
+POST   /api/v1/installations
+       « Déléguer la pose » d’un chantier (mode Les deux)
+       Rôles : GESTION
+DELETE /api/v1/installations/:id
+       Annuler la délégation (seulement avant l’acceptation de la mission)
+       Rôles : GESTION
+GET    /api/v1/installations/:id
+       Une installation : chronologie, livraisons, photos, signalements, PV
+       Rôles : GESTION
+PATCH  /api/v1/installations/:id
+       Changer la date souhaitée ou la note (l’installateur est prévenu)
+       Rôles : GESTION
+POST   /api/v1/installations/:id/attribuer
+       Proposer la mission à un installateur (avec une note et une date souhaitée)
+       Rôles : GESTION
+POST   /api/v1/installations/:id/cloturer
+       Clôturer une installation terminée
+       Rôles : GESTION
+POST   /api/v1/installations/:id/dates/accepter
+       Accepter la date proposée par l’installateur
+       Rôles : GESTION
+GET    /api/v1/installations/:id/pv
+       PV de fin de travaux à imprimer (PDF avec QR code)
+       Rôles : GESTION
+POST   /api/v1/installations/:id/pv/rejeter
+       PV envoyé sans QR lisible : le refuser (motif, l’installateur renvoie)
+       Rôles : GESTION
+POST   /api/v1/installations/:id/pv/valider
+       PV envoyé sans QR lisible : le valider (installation terminée)
+       Rôles : GESTION
+POST   /api/v1/installations/:id/relancer
+       Relancer l’installateur (une fois par heure au plus)
+       Rôles : GESTION
+POST   /api/v1/installations/:id/signalements/:signalementId/sav
+       Transformer un signalement en ticket SAV du chantier
+       Rôles : GESTION
+POST   /api/v1/installations/:id/signalements/:signalementId/traiter
+       Marquer un signalement comme traité
+       Rôles : GESTION
+GET    /api/v1/installations/compteurs
+       Nombre par étape, en retard, alertes livraison, PV à vérifier, signalements
+       Rôles : GESTION
+GET    /api/v1/installations/installateurs
+       Installateurs à proposer : note moyenne, missions en cours
+       Rôles : GESTION
+
+── Logements ─────────────────────────────────────────────────────────
+GET    /api/v1/chantiers/:id/logements
+       Liste — logements
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/chantiers/:id/logements
+       Créer — logements
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/chantiers/:id/logements/import
+       Import CSV des logements (?simulation=1 : aperçu sans rien écrire)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/chantiers/:id/logements/options
+       Liste pour les menus déroulants — options
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+DELETE /api/v1/logements/:id
+       Supprimer — logements
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/logements/:id
+       Modifier — logements
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+
+── Maintenance préventive ────────────────────────────────────────────
+POST   /api/v1/maintenance/chantiers/:id/equipements/import
+       Import CSV des équipements d’un chantier (?simulation=1 : aperçu)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/maintenance/equipements
+       Equipements (equipements)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/maintenance/equipements
+       Create equipement (equipements)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/maintenance/equipements/:id
+       Equipement (equipements)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/maintenance/equipements/:id
+       Update equipement (equipements)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/maintenance/equipements/:id/plans
+       Create plan (plans)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+GET    /api/v1/maintenance/ordres
+       Ordres (ordres)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+GET    /api/v1/maintenance/ordres/:id
+       Ordre (ordres)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/maintenance/ordres/:id/annuler
+       Annuler (annuler)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+POST   /api/v1/maintenance/ordres/:id/cloturer
+       Cloturer (cloturer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/maintenance/ordres/:id/correctif
+       Anomalie constatée : ouvre un ticket SAV correctif lié à l’ordre
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/maintenance/ordres/:id/demarrer
+       Demarrer (demarrer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/maintenance/ordres/:id/photos
+       Photos avant / pendant / après d’une maintenance (multipart : photos[], phase, legende)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/maintenance/ordres/:id/planifier
+       Planifier (planifier)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+POST   /api/v1/maintenance/ordres/:id/reporter
+       Reporter (reporter)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+POST   /api/v1/maintenance/ordres/:id/valider
+       Valider (valider)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+PATCH  /api/v1/maintenance/plans/:id
+       Update plan (plans)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+GET    /api/v1/maintenance/tableau-de-bord
+       Tableau (tableau de bord)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+
+── Mobile ────────────────────────────────────────────────────────────
+GET    /api/v1/mobile/appareils
+       Mes téléphones enregistrés
+       Rôles : ALL_ROLES
+POST   /api/v1/mobile/appareils
+       Enregistrer ce téléphone pour les notifications push (jeton Expo)
+       Rôles : ALL_ROLES
+DELETE /api/v1/mobile/appareils/:jeton
+       Ne plus recevoir de push sur ce téléphone (jeton encodé dans l’URL)
+       Rôles : ALL_ROLES
+GET    /api/v1/prospects-terrain
+       Mes prospects envoyés et où ils en sont (le bureau voit tout)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/prospects-terrain
+       Envoyer un prospect rencontré sur le terrain (nouveau contact ou client existant) : les commerciaux sont prévenus
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/prospects-terrain/:id
+       Un de mes prospects envoyés
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/prospects-terrain/:id/fichiers
+       Ajouter une photo ou une note vocale au prospect
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/prospects-terrain/:id/fichiers/:pieceId
+       Retirer une photo ou une note vocale
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+
+── Notifications ─────────────────────────────────────────────────────
+GET    /api/v1/notifications
+       Mine (notifications)
+       Rôles : ALL_ROLES
+POST   /api/v1/notifications/:id/lue
+       Read (lue)
+       Rôles : ALL_ROLES
+GET    /api/v1/notifications/compteur
+       Count (compteur)
+       Rôles : ALL_ROLES
+POST   /api/v1/notifications/tout-lire
+       Read all (tout lire)
+       Rôles : ALL_ROLES
+
+── Photos d’avancement ───────────────────────────────────────────────
+GET    /api/v1/chantiers/:chantierId/photos
+       Photos avant / après du chantier (filtres tâche, sous-tâche, auteur, statut, période)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/photos
+       Chef / bureau : prendre des photos avant / après d’une tâche (validées d’office)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/chantiers/:chantierId/photos/:id
+       Supprimer ma photo (dans les 15 minutes après l’envoi)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/photos/masquer
+       Masquer des photos (jamais montrées au client ; le motif est montré au sous-traitant)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/photos/valider
+       Valider des photos (visibles ensuite par le client)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+
+── Planning ──────────────────────────────────────────────────────────
+GET    /api/v1/planning
+       Tâches datées et indisponibilités des sous-traitants sur une période (45 jours max.)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+
+── Pointages ─────────────────────────────────────────────────────────
+GET    /api/v1/pointages
+       Liste — pointages
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/pointages/:id/refuser
+       Refuser (refuser)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/pointages/resume/:sousTraitantId
+       Heures d’un sous-traitant par chantier (validées / en attente)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/pointages/valider
+       Valider des pointages en attente (plusieurs à la fois)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+
+── Portail fournisseur ───────────────────────────────────────────────
+GET    /api/v1/portail/fournisseur/commandes
+       Commandes (commandes)
+       Rôles : FOURNISSEUR
+GET    /api/v1/portail/fournisseur/commandes/:id
+       Commande (commandes)
+       Rôles : FOURNISSEUR
+POST   /api/v1/portail/fournisseur/commandes/:id/accuser-reception
+       Confirmer la prise en compte de la commande (+ date de livraison)
+       Rôles : FOURNISSEUR
+POST   /api/v1/portail/fournisseur/commandes/:id/expediee
+       Signaler l’expédition
+       Rôles : FOURNISSEUR
+GET    /api/v1/portail/fournisseur/profil
+       Profil (profil)
+       Rôles : FOURNISSEUR
+GET    /api/v1/portail/fournisseur/tableau-de-bord
+       Dashboard (tableau de bord)
+       Rôles : FOURNISSEUR
+
+── Portail sous-traitant ─────────────────────────────────────────────
+GET    /api/v1/portail/sous-traitant/chantiers
+       Chantiers (chantiers)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/chantiers/:id
+       Chantier (chantiers)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/disponibilites
+       Mes disponibilités (périodes en cours et à venir)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/portail/sous-traitant/disponibilites
+       Indiquer une période disponible ou indisponible
+       Rôles : SOUS_TRAITANT
+DELETE /api/v1/portail/sous-traitant/disponibilites/:id
+       Supprimer disponibilite (disponibilites)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/photos
+       Mes photos (photos)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/portail/sous-traitant/photos
+       Envoyer des photos avant / après d’une tâche (JPEG, PNG, WebP ; 10 au plus)
+       Rôles : SOUS_TRAITANT
+DELETE /api/v1/portail/sous-traitant/photos/:id
+       Supprimer une de mes photos pas encore validée
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/pointages
+       Mes pointages (pointages)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/portail/sous-traitant/pointages
+       Pointer des heures (un jour, un chantier ouvert à mon compte)
+       Rôles : SOUS_TRAITANT
+DELETE /api/v1/portail/sous-traitant/pointages/:id
+       Supprimer (pointages)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/profil
+       Profil (profil)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/rapports
+       Mes rapports (rapports)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/portail/sous-traitant/rapports
+       Envoyer un rapport (texte + photos) au bureau
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/tableau-de-bord
+       Dashboard (tableau de bord)
+       Rôles : SOUS_TRAITANT
+PATCH  /api/v1/portail/sous-traitant/taches/:id
+       Mettre à jour l’avancement d’une tâche qui m’est affectée
+       Rôles : SOUS_TRAITANT
+PATCH  /api/v1/portail/sous-traitant/taches/:tacheId/checklist/:itemId
+       Cocher / décocher un point d’une de mes tâches (l’avancement suit)
+       Rôles : SOUS_TRAITANT
+GET    /api/v1/portail/sous-traitant/taches/:tacheId/commentaires
+       Commentaires d’une de mes tâches
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/portail/sous-traitant/taches/:tacheId/commentaires
+       Commenter une de mes tâches (le chef et le bureau affecté sont notifiés)
+       Rôles : SOUS_TRAITANT
+
+── Prix de marché ────────────────────────────────────────────────────
+GET    /api/v1/prix-marche
+       Prestations ou matériaux du catalogue avec leur prix de marché (devis signés, commandes, barème)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+DELETE /api/v1/prix-marche/bareme
+       Vider le barème importé
+       Rôles : ADMIN
+GET    /api/v1/prix-marche/bareme
+       Barème importé : nombre de lignes, date du dernier import
+       Rôles : ADMIN
+POST   /api/v1/prix-marche/bareme/import
+       Importer le barème (CSV) — remplace le barème actuel
+       Rôles : ADMIN
+GET    /api/v1/prix-marche/bareme/modele
+       Modèle CSV à remplir (catalogue actif + barème actuel)
+       Rôles : ADMIN
+GET    /api/v1/prix-marche/devis/:devisId
+       Prix de marché de chaque ligne catalogue d’un devis, et position de son prix
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── Rapports de chantier ──────────────────────────────────────────────
+GET    /api/v1/chantiers/:chantierId/rapports
+       For chantier (rapports)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/rapports
+       Chef / bureau : écrire un rapport de chantier (texte + photos)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+DELETE /api/v1/chantiers/:chantierId/rapports/:id
+       Supprimer mon rapport (dans les 15 minutes après l’envoi)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/rapports/:id/rejeter
+       Renvoyer au sous-traitant avec un commentaire
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/rapports/:id/valider
+       Valider (applique l’avancement déclaré à la tâche)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+
+── Relances ──────────────────────────────────────────────────────────
+POST   /api/v1/devis/:id/relancer
+       Relancer le client maintenant (nouveau lien + email de rappel)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/factures/:id/relancer
+       Relancer le client maintenant (email de rappel de paiement)
+       Rôles : ADMIN, ASSISTANTE
+GET    /api/v1/relances
+       Historique des relances d’un devis (?devisId=) ou d’une facture (?factureId=)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/relances/executer
+       Lancer les relances automatiques maintenant (sinon : chaque jour à 8 h)
+       Rôles : ADMIN
+GET    /api/v1/relances/reglages
+       Reglages (reglages)
+       Rôles : ADMIN
+PATCH  /api/v1/relances/reglages
+       Update reglages (reglages)
+       Rôles : ADMIN
+
+── Retours client ────────────────────────────────────────────────────
+GET    /api/v1/chantiers/:chantierId/retours
+       Commentaires et alertes du client (alertes ouvertes en premier)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/retours/:id/repondre
+       Répondre au client (affiché dans son espace + email) ; traité par défaut
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/retours/:id/rouvrir
+       Rouvrir (rouvrir)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/chantiers/:chantierId/retours/:id/traiter
+       Traiter (traiter)
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+
+── SAV ───────────────────────────────────────────────────────────────
+GET    /api/v1/sav
+       Liste — sav
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav
+       Créer — sav
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/sav/:id
+       Détail — sav
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+PATCH  /api/v1/sav/:id
+       Modifier — sav
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/attente-client
+       Attente (attente client)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/cloturer
+       Cloturer (cloturer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav/:id/interventions
+       Planifier une intervention (technicien, créneau) — le client reçoit la date
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/:id/notes
+       Add note (notes)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/:id/photos
+       Ajouter des photos au ticket (JPEG, PNG, WebP)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+DELETE /api/v1/sav/:id/photos/:fichierId
+       Supprimer photo (photos)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/:id/planifier
+       Intervention prévue : → Planifié (note facultative)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/prendre-en-charge
+       Prendre (prendre en charge)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/qualifier
+       Ticket du client vérifié : À qualifier → Ouvert
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/rejeter
+       Rejeter le ticket, avec un motif envoyé au client
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav/:id/reprendre
+       Reprendre en interne un ticket confié au sous-traitant
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav/:id/resoudre
+       Resoudre (resoudre)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/:id/rouvrir
+       Rouvrir (rouvrir)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+GET    /api/v1/sav/chantiers
+       Chantiers du client et possibilité d’ouvrir un SAV (chantier terminé, dans le délai)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/sav/doublons
+       Tickets encore ouverts pour ce client / chantier (détection des doublons)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/sav/export
+       Export CSV des tickets (mêmes filtres que la liste)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav/interventions/:iid/annuler
+       Annuler intervention (annuler)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/interventions/:iid/demarrer
+       Demarrer intervention (demarrer)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/interventions/:iid/photos
+       Photos avant / pendant / après d’une intervention
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/interventions/:iid/replanifier
+       Replanifier intervention (replanifier)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/interventions/:iid/signer
+       Signature du client sur le compte rendu (ou avec réserves)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/interventions/:iid/terminer
+       Terminer une intervention avec son compte rendu
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+GET    /api/v1/sav/retards/stats
+       Échéances et retards : tickets en retard, taux dans les délais, retard moyen
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/sav/tableau-de-bord
+       Tableau de bord SAV
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+
+── SAV — enquête de satisfaction (public) ────────────────────────────
+GET    /api/v1/public/sav/enquete/:token
+       Enquête vue par le client
+       Rôles : PUBLIC
+POST   /api/v1/public/sav/enquete/:token
+       Répondre (une seule fois) : note de 1 à 5 et commentaire
+       Rôles : PUBLIC
+
+── SAV — missions sous-traitées ──────────────────────────────────────
+GET    /api/v1/sav-missions/:id
+       Détail — sav missions
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav-missions/:id/accepter
+       Accepter (accepter)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/sav-missions/:id/annuler
+       Annuler (annuler)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav-missions/:id/infos
+       Infos (infos)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/sav-missions/:id/proposer-rdv
+       Proposer rdv (proposer rdv)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/sav-missions/:id/refuser
+       Refuser (refuser)
+       Rôles : SOUS_TRAITANT
+POST   /api/v1/sav-missions/:id/refuser-rdv
+       Refuser rdv (refuser rdv)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav-missions/:id/reprise
+       Demander une correction ou une reprise (motif obligatoire)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav-missions/:id/transmettre
+       Transmettre (transmettre)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav-missions/:id/valider
+       Valider le compte rendu du sous-traitant
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+POST   /api/v1/sav-missions/:id/valider-rdv
+       Valider le créneau proposé : l’intervention est planifiée, le client informé
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+GET    /api/v1/sav-missions/a-traiter
+       Missions qui attendent une action de l’utilisateur
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV, SOUS_TRAITANT
+POST   /api/v1/sav/:id/missions
+       Confier le ticket (ou une partie) à un sous-traitant, et le lui transmettre
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV
+
+── SAV — planning ────────────────────────────────────────────────────
+GET    /api/v1/sav-planning
+       Interventions, absences et surcharges sur une période (jour, semaine, mois)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+POST   /api/v1/sav-planning/absences
+       Absence (absences)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+DELETE /api/v1/sav-planning/absences/:id
+       Supprimer absence (absences)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+GET    /api/v1/sav-planning/equipe
+       Equipe (equipe)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+PATCH  /api/v1/sav-planning/equipe/:userId
+       Profil (equipe)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, RESPONSABLE_SAV
+GET    /api/v1/sav/:id/suggestions
+       Techniciens proposés pour ce créneau (compétence, disponibilité, zone, charge)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+
+── Sous-traitants ────────────────────────────────────────────────────
+GET    /api/v1/sous-traitants
+       Liste — sous traitants
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/sous-traitants
+       Créer — sous traitants
+       Rôles : ADMIN
+DELETE /api/v1/sous-traitants/:id
+       Supprimer — sous traitants
+       Rôles : ADMIN
+GET    /api/v1/sous-traitants/:id
+       Fiche complète : contrats, assurances, paiements, disponibilités, notes
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/sous-traitants/:id
+       Modifier — sous traitants
+       Rôles : ADMIN
+POST   /api/v1/sous-traitants/:id/assurances
+       Add assurance (assurances)
+       Rôles : ADMIN
+DELETE /api/v1/sous-traitants/:id/assurances/:aid
+       Remove assurance (assurances)
+       Rôles : ADMIN
+PATCH  /api/v1/sous-traitants/:id/assurances/:aid
+       Modifier / renouveler (le statut est recalculé depuis la date)
+       Rôles : ADMIN
+PUT    /api/v1/sous-traitants/:id/compte
+       Lier le compte de connexion (portail) du sous-traitant
+       Rôles : ADMIN
+POST   /api/v1/sous-traitants/:id/disponibilites
+       Add disponibilite (disponibilites)
+       Rôles : ADMIN
+DELETE /api/v1/sous-traitants/:id/disponibilites/:did
+       Remove disponibilite (disponibilites)
+       Rôles : ADMIN
+POST   /api/v1/sous-traitants/:id/notations
+       Noter un sous-traitant (une note par chantier)
+       Rôles : ADMIN, CHEF_CHANTIER
+DELETE /api/v1/sous-traitants/:id/notations/:nid
+       Remove notation (notations)
+       Rôles : ADMIN
+POST   /api/v1/sous-traitants/:id/paiements
+       Add paiement (paiements)
+       Rôles : ADMIN
+DELETE /api/v1/sous-traitants/:id/paiements/:pid
+       Supprimer un paiement saisi par erreur (un paiement effectué : statut ANNULE)
+       Rôles : ADMIN
+PATCH  /api/v1/sous-traitants/:id/paiements/:pid
+       Update paiement (paiements)
+       Rôles : ADMIN
+
+── Sous-traitants — contrats ─────────────────────────────────────────
+GET    /api/v1/contrats-sous-traitance
+       Liste — contrats sous traitance
+       Rôles : ADMIN, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/contrats-sous-traitance
+       Créer — contrats sous traitance
+       Rôles : ADMIN
+DELETE /api/v1/contrats-sous-traitance/:id
+       Supprimer — contrats sous traitance
+       Rôles : ADMIN
+PATCH  /api/v1/contrats-sous-traitance/:id
+       Modifier — contrats sous traitance
+       Rôles : ADMIN
+POST   /api/v1/contrats-sous-traitance/:id/activer
+       Activer (exige une décennale en cours de validité)
+       Rôles : ADMIN
+POST   /api/v1/contrats-sous-traitance/:id/resilier
+       Resilier (resilier)
+       Rôles : ADMIN
+POST   /api/v1/contrats-sous-traitance/:id/terminer
+       Terminer (terminer)
+       Rôles : ADMIN
+
+── Stock ─────────────────────────────────────────────────────────────
+GET    /api/v1/stock
+       Niveaux de stock (?alerte=true : sous le seuil)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/stock/mouvements
+       Movements (mouvements)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/stock/mouvements
+       Entrée, sortie (refusée si stock insuffisant) ou ajustement d’inventaire
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+
+── Tableau de bord ───────────────────────────────────────────────────
+GET    /api/v1/dashboard
+       Indicateurs : prospects, devis, conversion, CA, impayés, retards, commandes, marge, SAV, stock
+       Rôles : ADMIN
+GET    /api/v1/dashboard/chef
+       Exécution : chantiers du jour, tâches en retard, livraisons attendues, SAV ouverts (chef : ses chantiers)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+GET    /api/v1/dashboard/commercial
+       Commercial : prospects, devis en cours, à relancer, conversion, CA signé du mois
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+
+── taches-planifiees ─────────────────────────────────────────────────
+GET    /api/v1/taches-planifiees/quotidiennes
+       Quotidiennes (quotidiennes)
+       Rôles : PUBLIC
+
+── Types de projet ───────────────────────────────────────────────────
+GET    /api/v1/types-projet
+       Liste — types projet
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+POST   /api/v1/types-projet
+       Créer — types projet
+       Rôles : ADMIN
+DELETE /api/v1/types-projet/:id
+       Supprimer — types projet
+       Rôles : ADMIN
+GET    /api/v1/types-projet/:id
+       Détail — types projet
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER
+PATCH  /api/v1/types-projet/:id
+       Modifier — types projet
+       Rôles : ADMIN
+
+── Utilisateurs ──────────────────────────────────────────────────────
+GET    /api/v1/users
+       Liste paginée des utilisateurs de l’entreprise
+       Rôles : ADMIN
+POST   /api/v1/users
+       Créer un compte
+       Rôles : ADMIN
+DELETE /api/v1/users/:id
+       Suppression définitive (préférer la désactivation)
+       Rôles : ADMIN
+GET    /api/v1/users/:id
+       Détail — users
+       Rôles : ADMIN
+PATCH  /api/v1/users/:id
+       Modifier — users
+       Rôles : ADMIN
+POST   /api/v1/users/:id/activate
+       Activate (activate)
+       Rôles : ADMIN
+POST   /api/v1/users/:id/deactivate
+       Désactiver (effet immédiat sur les sessions ouvertes)
+       Rôles : ADMIN
+POST   /api/v1/users/:id/reset-password
+       Nouveau mot de passe temporaire (ferme les sessions de l’utilisateur)
+       Rôles : ADMIN
+GET    /api/v1/users/options
+       Liste simplifiée pour les sélecteurs (ex. ?roles=CHEF_CHANTIER)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE, CHEF_CHANTIER, RESPONSABLE_SAV, AGENT_SAV
+GET    /api/v1/users/sans-portail
+       Comptes fournisseur / sous-traitant sans fiche liée (portail vide)
+       Rôles : ADMIN
+
+── Visites ───────────────────────────────────────────────────────────
+GET    /api/v1/visites
+       Visites (le commercial : les siennes ; filtres du / au / statut)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/visites
+       Programmer une visite (rappel la veille à 18 h)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+GET    /api/v1/visites/:id
+       Une visite
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+PATCH  /api/v1/visites/:id
+       Déplacer / modifier une visite prévue
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/visites/:id/annuler
+       Annuler une visite (motif facultatif)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE
+POST   /api/v1/visites/:id/faite
+       Visite faite (compte rendu facultatif)
+       Rôles : ADMIN, TECHNICO, ASSISTANTE

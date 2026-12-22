@@ -1,10 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import {
-  type AuthUser,
-  BusinessException,
-  paginate,
-  toSkipTake,
-} from '../../../common';
+import { type AuthUser, BusinessException, paginate, toSkipTake } from '../../../common';
 import { Prisma, Role } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { FICHIER_SELECT, FichiersService } from '../../core/storage/fichiers.service';
@@ -24,7 +19,9 @@ import type {
   UpdateReserveDto,
 } from './garanties.dto';
 
-const CHANTIER = { select: { id: true, reference: true, adresse: true, client: { select: { id: true, nom: true } } } };
+const CHANTIER = {
+  select: { id: true, reference: true, adresse: true, client: { select: { id: true, nom: true } } },
+};
 const PERSONNE = { select: { id: true, nom: true, prenom: true } };
 
 const GARANTIE_INCLUDE = {
@@ -85,11 +82,20 @@ export class GarantiesService {
       ...(q.etat && filtreEtat(q.etat)),
     };
     const [rows, total] = await this.prisma.$transaction([
-      this.prisma.garantie.findMany({ where, include: GARANTIE_INCLUDE, orderBy: { dateFin: 'asc' }, ...toSkipTake(q) }),
+      this.prisma.garantie.findMany({
+        where,
+        include: GARANTIE_INCLUDE,
+        orderBy: { dateFin: 'asc' },
+        ...toSkipTake(q),
+      }),
       this.prisma.garantie.count({ where }),
     ]);
     const now = new Date();
-    return paginate(rows.map((g) => this.avecEtat(g, now)), total, q);
+    return paginate(
+      rows.map((g) => this.avecEtat(g, now)),
+      total,
+      q,
+    );
   }
 
   /** Counts for the header of the page: warranties expiring soon, open / late reservations. */
@@ -97,12 +103,35 @@ export class GarantiesService {
     const now = new Date();
     const chantier = this.chantierScope(user);
     const [bientot, actives, ouvertes, enRetard] = await Promise.all([
-      this.prisma.garantie.count({ where: { companyId: user.companyId, chantier, ...filtreEtat('BIENTOT', now) } }),
-      this.prisma.garantie.count({ where: { companyId: user.companyId, chantier, dateDebut: { lte: now }, dateFin: { gte: now } } }),
-      this.prisma.reserve.count({ where: { companyId: user.companyId, chantier, statut: { not: 'LEVEE' } } }),
-      this.prisma.reserve.count({ where: { companyId: user.companyId, chantier, statut: { not: 'LEVEE' }, dateEcheance: { lt: now } } }),
+      this.prisma.garantie.count({
+        where: { companyId: user.companyId, chantier, ...filtreEtat('BIENTOT', now) },
+      }),
+      this.prisma.garantie.count({
+        where: {
+          companyId: user.companyId,
+          chantier,
+          dateDebut: { lte: now },
+          dateFin: { gte: now },
+        },
+      }),
+      this.prisma.reserve.count({
+        where: { companyId: user.companyId, chantier, statut: { not: 'LEVEE' } },
+      }),
+      this.prisma.reserve.count({
+        where: {
+          companyId: user.companyId,
+          chantier,
+          statut: { not: 'LEVEE' },
+          dateEcheance: { lt: now },
+        },
+      }),
     ]);
-    return { garantiesActives: actives, garantiesBientot: bientot, reservesOuvertes: ouvertes, reservesEnRetard: enRetard };
+    return {
+      garantiesActives: actives,
+      garantiesBientot: bientot,
+      reservesOuvertes: ouvertes,
+      reservesEnRetard: enRetard,
+    };
   }
 
   private async garantie(user: AuthUser, id: number) {
@@ -116,7 +145,10 @@ export class GarantiesService {
 
   private assertDates(debut: Date, fin: Date) {
     if (fin <= debut)
-      throw new BusinessException('DATES_INVALIDES', 'La date de fin doit être après la date de début.');
+      throw new BusinessException(
+        'DATES_INVALIDES',
+        'La date de fin doit être après la date de début.',
+      );
   }
 
   async createGarantie(user: AuthUser, dto: CreateGarantieDto) {
@@ -135,7 +167,10 @@ export class GarantiesService {
     await this.prisma.garantie.update({
       where: { id },
       // New end date: the "expires soon" alert can be sent again
-      data: { ...dto, ...(dto.dateFin && +dto.dateFin !== +g.dateFin && { alerteNotifieeAt: null }) },
+      data: {
+        ...dto,
+        ...(dto.dateFin && +dto.dateFin !== +g.dateFin && { alerteNotifieeAt: null }),
+      },
     });
     return this.garantie(user, id);
   }
@@ -149,14 +184,21 @@ export class GarantiesService {
   /** Parfait achèvement, biennale, décennale from the handover date (end of the works by default). */
   async genererLegales(user: AuthUser, chantierId: number, dto: GenererGarantiesDto) {
     const c = await this.assertChantier(user, chantierId);
-    const reception = dto.dateReception ?? (CHANTIER_FINI.includes(c.statut) ? (c.dateFin ?? c.updatedAt) : null);
+    const reception =
+      dto.dateReception ?? (CHANTIER_FINI.includes(c.statut) ? (c.dateFin ?? c.updatedAt) : null);
     if (!reception)
       throw new BusinessException(
         'RECEPTION_INCONNUE',
         'Le chantier n’est pas terminé : indiquez la date de réception des travaux.',
       );
-    const existantes = await this.prisma.garantie.findMany({ where: { chantierId }, select: { type: true } });
-    const nouvelles = garantiesLegales(reception, existantes.map((e) => e.type));
+    const existantes = await this.prisma.garantie.findMany({
+      where: { chantierId },
+      select: { type: true },
+    });
+    const nouvelles = garantiesLegales(
+      reception,
+      existantes.map((e) => e.type),
+    );
     if (nouvelles.length)
       await this.prisma.garantie.createMany({
         data: nouvelles.map((n) => ({ companyId: user.companyId, chantierId, ...n })),
@@ -176,7 +218,8 @@ export class GarantiesService {
 
   async supprimerDocument(user: AuthUser, id: number, fichierId: number) {
     const g = await this.garantie(user, id);
-    if (!g.documents.some((d) => d.id === fichierId)) throw new NotFoundException(`Fichier #${fichierId} introuvable`);
+    if (!g.documents.some((d) => d.id === fichierId))
+      throw new NotFoundException(`Fichier #${fichierId} introuvable`);
     await this.fichiers.remove(fichierId);
     return this.garantie(user, id);
   }
@@ -218,7 +261,11 @@ export class GarantiesService {
         where,
         include: RESERVE_INCLUDE,
         // Open first, then by due date (no due date last)
-        orderBy: [{ statut: 'asc' }, { dateEcheance: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
+        orderBy: [
+          { statut: 'asc' },
+          { dateEcheance: { sort: 'asc', nulls: 'last' } },
+          { createdAt: 'desc' },
+        ],
         ...toSkipTake(q),
       }),
       this.prisma.reserve.count({ where }),
@@ -235,14 +282,22 @@ export class GarantiesService {
     return r;
   }
 
-  private async assertIntervenants(user: AuthUser, dto: { responsableId?: number | null; sousTraitantId?: number | null }) {
+  private async assertIntervenants(
+    user: AuthUser,
+    dto: { responsableId?: number | null; sousTraitantId?: number | null },
+  ) {
     if (dto.responsableId) {
-      const ok = await this.prisma.user.count({ where: { id: dto.responsableId, companyId: user.companyId, actif: true } });
+      const ok = await this.prisma.user.count({
+        where: { id: dto.responsableId, companyId: user.companyId, actif: true },
+      });
       if (!ok) throw new BusinessException('UTILISATEUR_INTROUVABLE', 'Responsable introuvable.');
     }
     if (dto.sousTraitantId) {
-      const ok = await this.prisma.sousTraitant.count({ where: { id: dto.sousTraitantId, companyId: user.companyId } });
-      if (!ok) throw new BusinessException('SOUS_TRAITANT_INTROUVABLE', 'Sous-traitant introuvable.');
+      const ok = await this.prisma.sousTraitant.count({
+        where: { id: dto.sousTraitantId, companyId: user.companyId },
+      });
+      if (!ok)
+        throw new BusinessException('SOUS_TRAITANT_INTROUVABLE', 'Sous-traitant introuvable.');
     }
   }
 
@@ -250,7 +305,12 @@ export class GarantiesService {
     await this.assertChantier(user, dto.chantierId);
     await this.assertIntervenants(user, dto);
     const r = await this.prisma.reserve.create({
-      data: { ...dto, companyId: user.companyId, createdById: user.id, dateConstat: dto.dateConstat ?? new Date() },
+      data: {
+        ...dto,
+        companyId: user.companyId,
+        createdById: user.id,
+        dateConstat: dto.dateConstat ?? new Date(),
+      },
       select: { id: true },
     });
     return this.reserve(user, r.id);
@@ -258,13 +318,15 @@ export class GarantiesService {
 
   async updateReserve(user: AuthUser, id: number, dto: UpdateReserveDto) {
     const r = await this.reserve(user, id);
-    if (r.statut === 'LEVEE') throw new BusinessException('RESERVE_LEVEE', 'Cette réserve est déjà levée.');
+    if (r.statut === 'LEVEE')
+      throw new BusinessException('RESERVE_LEVEE', 'Cette réserve est déjà levée.');
     await this.assertIntervenants(user, dto);
     await this.prisma.reserve.update({
       where: { id },
       data: {
         ...dto,
-        ...(dto.dateEcheance !== undefined && +(dto.dateEcheance ?? 0) !== +(r.dateEcheance ?? 0) && { retardNotifieAt: null }),
+        ...(dto.dateEcheance !== undefined &&
+          +(dto.dateEcheance ?? 0) !== +(r.dateEcheance ?? 0) && { retardNotifieAt: null }),
       },
     });
     return this.reserve(user, id);
@@ -280,7 +342,10 @@ export class GarantiesService {
     const r = await this.reserve(user, id);
     if (!photos?.length) throw new BusinessException('FICHIER_MANQUANT', 'Aucune photo reçue.');
     if (r.preuves.length + photos.length > MAX_PREUVES_RESERVE)
-      throw new BusinessException('TROP_DE_PHOTOS', `${MAX_PREUVES_RESERVE} photos au maximum par réserve.`);
+      throw new BusinessException(
+        'TROP_DE_PHOTOS',
+        `${MAX_PREUVES_RESERVE} photos au maximum par réserve.`,
+      );
     for (const p of photos) {
       const f = await this.fichiers.create(user, p, {}, undefined, { imagesOnly: true });
       await this.prisma.fichier.update({ where: { id: f.id }, data: { reserveId: r.id } });
@@ -290,8 +355,10 @@ export class GarantiesService {
 
   async supprimerPreuve(user: AuthUser, id: number, fichierId: number) {
     const r = await this.reserve(user, id);
-    if (r.statut === 'LEVEE') throw new BusinessException('RESERVE_LEVEE', 'La preuve d’une réserve levée est conservée.');
-    if (!r.preuves.some((p) => p.id === fichierId)) throw new NotFoundException(`Fichier #${fichierId} introuvable`);
+    if (r.statut === 'LEVEE')
+      throw new BusinessException('RESERVE_LEVEE', 'La preuve d’une réserve levée est conservée.');
+    if (!r.preuves.some((p) => p.id === fichierId))
+      throw new NotFoundException(`Fichier #${fichierId} introuvable`);
     await this.fichiers.remove(fichierId);
     return this.reserve(user, id);
   }
@@ -299,19 +366,29 @@ export class GarantiesService {
   /** Lifted with a proof: what was done, and at least one photo. */
   async lever(user: AuthUser, id: number, dto: LeverReserveDto) {
     const r = await this.reserve(user, id);
-    if (r.statut === 'LEVEE') throw new BusinessException('RESERVE_LEVEE', 'Cette réserve est déjà levée.');
+    if (r.statut === 'LEVEE')
+      throw new BusinessException('RESERVE_LEVEE', 'Cette réserve est déjà levée.');
     if (!r.preuves.length)
-      throw new BusinessException('PREUVE_MANQUANTE', 'Ajoutez au moins une photo prouvant que la réserve est levée.');
+      throw new BusinessException(
+        'PREUVE_MANQUANTE',
+        'Ajoutez au moins une photo prouvant que la réserve est levée.',
+      );
     await this.prisma.reserve.update({
       where: { id },
-      data: { statut: 'LEVEE', dateLevee: new Date(), leveeParId: user.id, commentaireLevee: dto.commentaire },
+      data: {
+        statut: 'LEVEE',
+        dateLevee: new Date(),
+        leveeParId: user.id,
+        commentaireLevee: dto.commentaire,
+      },
     });
     return this.reserve(user, id);
   }
 
   async rouvrir(user: AuthUser, id: number) {
     const r = await this.reserve(user, id);
-    if (r.statut !== 'LEVEE') throw new BusinessException('RESERVE_NON_LEVEE', 'Cette réserve n’est pas levée.');
+    if (r.statut !== 'LEVEE')
+      throw new BusinessException('RESERVE_NON_LEVEE', 'Cette réserve n’est pas levée.');
     await this.prisma.reserve.update({
       where: { id },
       data: { statut: 'OUVERTE', dateLevee: null, leveeParId: null, retardNotifieAt: null },
@@ -334,7 +411,9 @@ export class GarantiesService {
         garantieMotif: true,
         garantieDecideAt: true,
         garantieDecidePar: PERSONNE,
-        garantie: { select: { id: true, type: true, libelle: true, dateDebut: true, dateFin: true } },
+        garantie: {
+          select: { id: true, type: true, libelle: true, dateDebut: true, dateFin: true },
+        },
       },
     });
     if (!t) throw new NotFoundException(`Ticket SAV #${ticketId} introuvable`);
@@ -350,12 +429,25 @@ export class GarantiesService {
           this.prisma.garantie.findMany({
             where: { chantierId },
             orderBy: { dateFin: 'asc' },
-            select: { id: true, type: true, libelle: true, dateDebut: true, dateFin: true, conditions: true },
+            select: {
+              id: true,
+              type: true,
+              libelle: true,
+              dateDebut: true,
+              dateFin: true,
+              conditions: true,
+            },
           }),
           this.prisma.reserve.findMany({
             where: { chantierId, statut: { not: 'LEVEE' } },
             orderBy: { createdAt: 'asc' },
-            select: { id: true, description: true, localisation: true, dateEcheance: true, statut: true },
+            select: {
+              id: true,
+              description: true,
+              localisation: true,
+              dateEcheance: true,
+              statut: true,
+            },
           }),
         ])
       : [[], []];
@@ -363,7 +455,11 @@ export class GarantiesService {
     return {
       chantierId,
       decision,
-      garanties: garanties.map((g) => ({ ...g, couvre: couvre(g, t.createdAt), etat: etatGarantie(g) })),
+      garanties: garanties.map((g) => ({
+        ...g,
+        couvre: couvre(g, t.createdAt),
+        etat: etatGarantie(g),
+      })),
       reservesOuvertes: reserves,
     };
   }
@@ -373,11 +469,20 @@ export class GarantiesService {
     let libelle = '';
     if (dto.garantieId) {
       const chantierId = t.chantierId ?? t.clientProduit?.chantierId;
-      const g = await this.prisma.garantie.findFirst({ where: { id: dto.garantieId, chantierId: chantierId ?? -1 } });
-      if (!g) throw new BusinessException('GARANTIE_INTROUVABLE', 'Cette garantie ne concerne pas le chantier du ticket.');
+      const g = await this.prisma.garantie.findFirst({
+        where: { id: dto.garantieId, chantierId: chantierId ?? -1 },
+      });
+      if (!g)
+        throw new BusinessException(
+          'GARANTIE_INTROUVABLE',
+          'Cette garantie ne concerne pas le chantier du ticket.',
+        );
       libelle = ` (${g.libelle ?? g.type})`;
     } else if (dto.decision === 'COUVERT') {
-      throw new BusinessException('GARANTIE_MANQUANTE', 'Choisissez la garantie qui couvre la demande.');
+      throw new BusinessException(
+        'GARANTIE_MANQUANTE',
+        'Choisissez la garantie qui couvre la demande.',
+      );
     }
     const now = new Date();
     await this.prisma.$transaction([

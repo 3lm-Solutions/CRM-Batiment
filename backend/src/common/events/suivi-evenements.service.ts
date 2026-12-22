@@ -26,7 +26,7 @@ export class SuiviEvenementsService implements OnModuleInit {
           erreur instanceof Error ? erreur.stack : String(erreur),
         ),
       );
-      return listenerCount(event as string) > 0;
+      return listenerCount(event) > 0;
     }) as EventEmitter2['emit'];
   }
 }

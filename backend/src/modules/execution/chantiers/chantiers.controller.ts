@@ -52,8 +52,15 @@ export class ChantiersController {
 
   @Roles(...BUREAU)
   @Post('import')
-  @ApiOperation({ summary: 'Import CSV de chantiers (client, adresse, description, chef, debut, fin, notes) — ?simulation=1 pour un essai' })
-  importer(@CurrentUser() user: AuthUser, @Body() dto: ImportCsvDto, @Query('simulation') simulation?: string) {
+  @ApiOperation({
+    summary:
+      'Import CSV de chantiers (client, adresse, description, chef, debut, fin, notes) — ?simulation=1 pour un essai',
+  })
+  importer(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ImportCsvDto,
+    @Query('simulation') simulation?: string,
+  ) {
     return this.chantiers.importer(user, dto.csv, simulation === '1' || simulation === 'true');
   }
 

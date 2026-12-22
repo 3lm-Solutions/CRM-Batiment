@@ -35,14 +35,20 @@ describe('affectation SAV', () => {
 
   it('préfère la zone du chantier, puis la semaine la plus légère', () => {
     const r = suggerer(
-      [c({ id: 1, zones: ['92'], charge: 0 }), c({ id: 2, zones: ['75'], charge: 5 }), c({ id: 3, zones: ['75'], charge: 1 })],
+      [
+        c({ id: 1, zones: ['92'], charge: 0 }),
+        c({ id: 2, zones: ['75'], charge: 5 }),
+        c({ id: 3, zones: ['75'], charge: 1 }),
+      ],
       { departement: '75' },
     );
     expect(r.map((x) => x.id)).toEqual([3, 2, 1]);
   });
 
   it('exige les habilitations demandées', () => {
-    const r = suggerer([c({ id: 1, habilitations: ['B1V'] }), c({ id: 2 })], { habilitations: ['B1V'] });
+    const r = suggerer([c({ id: 1, habilitations: ['B1V'] }), c({ id: 2 })], {
+      habilitations: ['B1V'],
+    });
     expect(r.filter((x) => x.eligible).map((x) => x.id)).toEqual([1]);
   });
 });

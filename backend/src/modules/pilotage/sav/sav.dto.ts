@@ -12,7 +12,14 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { IsSignaturePng, PaginationQueryDto, ToBoolean, ToStringArray, Trim, TrimOrNull } from '../../../common';
+import {
+  IsSignaturePng,
+  PaginationQueryDto,
+  ToBoolean,
+  ToStringArray,
+  Trim,
+  TrimOrNull,
+} from '../../../common';
 import {
   SavTicketCategorie,
   SavTicketPriorite,
@@ -25,7 +32,9 @@ export class CreateSavTicketDto {
   @Min(1)
   clientId: number;
 
-  @ApiPropertyOptional({ description: 'Produit du client concerné : produit d’un sous-traitant → ticket confié à lui' })
+  @ApiPropertyOptional({
+    description: 'Produit du client concerné : produit d’un sous-traitant → ticket confié à lui',
+  })
   @IsOptional()
   @IsInt()
   @Min(1)

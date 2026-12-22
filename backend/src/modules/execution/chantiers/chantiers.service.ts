@@ -210,19 +210,39 @@ export class ChantiersService {
    */
   async importer(user: AuthUser, csv: string, simulation = false) {
     const rows = lireCsv(csv);
-    if (!rows.length) throw new BusinessException('CSV_VIDE', 'Le fichier ne contient aucune ligne (en-tête + données attendus).');
+    if (!rows.length)
+      throw new BusinessException(
+        'CSV_VIDE',
+        'Le fichier ne contient aucune ligne (en-tête + données attendus).',
+      );
     if (rows.length > MAX_LIGNES_IMPORT_CHANTIERS)
-      throw new BusinessException('CSV_TROP_LONG', `${MAX_LIGNES_IMPORT_CHANTIERS} lignes au maximum.`);
+      throw new BusinessException(
+        'CSV_TROP_LONG',
+        `${MAX_LIGNES_IMPORT_CHANTIERS} lignes au maximum.`,
+      );
     const [clients, chefs, existants] = await Promise.all([
-      this.prisma.client.findMany({ where: { companyId: user.companyId }, select: { id: true, nom: true, prenom: true, email: true } }),
-      this.prisma.user.findMany({ where: { companyId: user.companyId, role: Role.CHEF_CHANTIER, actif: true }, select: { id: true, email: true } }),
-      this.prisma.chantier.findMany({ where: { companyId: user.companyId }, select: { clientId: true, adresse: true } }),
+      this.prisma.client.findMany({
+        where: { companyId: user.companyId },
+        select: { id: true, nom: true, prenom: true, email: true },
+      }),
+      this.prisma.user.findMany({
+        where: { companyId: user.companyId, role: Role.CHEF_CHANTIER, actif: true },
+        select: { id: true, email: true },
+      }),
+      this.prisma.chantier.findMany({
+        where: { companyId: user.companyId },
+        select: { clientId: true, adresse: true },
+      }),
     ]);
     const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
     const parEmail = new Map(clients.filter((c) => c.email).map((c) => [norm(c.email!), c.id]));
     const parNom = new Map<string, number[]>();
     for (const c of clients)
-      for (const n of [c.nom, [c.prenom, c.nom].filter(Boolean).join(' '), [c.nom, c.prenom].filter(Boolean).join(' ')])
+      for (const n of [
+        c.nom,
+        [c.prenom, c.nom].filter(Boolean).join(' '),
+        [c.nom, c.prenom].filter(Boolean).join(' '),
+      ])
         parNom.set(norm(n), [...new Set([...(parNom.get(norm(n)) ?? []), c.id])]);
     const chefParEmail = new Map(chefs.map((c) => [norm(c.email), c.id]));
     const deja = new Set(existants.map((e) => `${e.clientId}|${norm(e.adresse)}`));
@@ -235,26 +255,39 @@ export class ChantiersService {
       const adresse = col(r, 'adresse', 'adressechantier', 'lieu');
       if (!clientTxt) return erreurs.push({ ligne, message: 'Client manquant' });
       if (!adresse) return erreurs.push({ ligne, message: 'Adresse manquante' });
-      if (adresse.length > 300) return erreurs.push({ ligne, message: 'Adresse trop longue (300 caractères au plus)' });
+      if (adresse.length > 300)
+        return erreurs.push({ ligne, message: 'Adresse trop longue (300 caractères au plus)' });
       let clientId = parEmail.get(norm(clientTxt));
       if (!clientId) {
         const ids = parNom.get(norm(clientTxt)) ?? [];
-        if (ids.length > 1) return erreurs.push({ ligne, message: `Plusieurs clients s’appellent « ${clientTxt} » : utilisez son email` });
+        if (ids.length > 1)
+          return erreurs.push({
+            ligne,
+            message: `Plusieurs clients s’appellent « ${clientTxt} » : utilisez son email`,
+          });
         clientId = ids[0];
       }
-      if (!clientId) return erreurs.push({ ligne, message: `Client introuvable : « ${clientTxt} »` });
+      if (!clientId)
+        return erreurs.push({ ligne, message: `Client introuvable : « ${clientTxt} »` });
       const chefTxt = col(r, 'chef', 'chefchantier', 'chefdechantier', 'emailchef');
       const chefChantierId = chefTxt ? chefParEmail.get(norm(chefTxt)) : undefined;
-      if (chefTxt && !chefChantierId) return erreurs.push({ ligne, message: `Chef de chantier introuvable : « ${chefTxt} »` });
+      if (chefTxt && !chefChantierId)
+        return erreurs.push({ ligne, message: `Chef de chantier introuvable : « ${chefTxt} »` });
       const debutTxt = col(r, 'debut', 'datedebut');
       const finTxt = col(r, 'fin', 'datefin');
       const dateDebut = dateFr(debutTxt);
       const dateFin = dateFr(finTxt);
-      if (debutTxt && !dateDebut) return erreurs.push({ ligne, message: `Date de début illisible : « ${debutTxt} »` });
-      if (finTxt && !dateFin) return erreurs.push({ ligne, message: `Date de fin illisible : « ${finTxt} »` });
-      if (dateDebut && dateFin && dateFin < dateDebut) return erreurs.push({ ligne, message: 'La fin est avant le début' });
+      if (debutTxt && !dateDebut)
+        return erreurs.push({ ligne, message: `Date de début illisible : « ${debutTxt} »` });
+      if (finTxt && !dateFin)
+        return erreurs.push({ ligne, message: `Date de fin illisible : « ${finTxt} »` });
+      if (dateDebut && dateFin && dateFin < dateDebut)
+        return erreurs.push({ ligne, message: 'La fin est avant le début' });
       const k = `${clientId}|${norm(adresse)}`;
-      if (deja.has(k)) { ignores++; return; }
+      if (deja.has(k)) {
+        ignores++;
+        return;
+      }
       deja.add(k);
       aCreer.push({
         companyId: user.companyId,
@@ -269,10 +302,18 @@ export class ChantiersService {
       });
     });
     if (!simulation && aCreer.length)
-      await this.prisma.$transaction(async (tx) => {
-        for (const data of aCreer)
-          await tx.chantier.create({ data: { ...data, reference: await this.references.next(ReferencePrefix.CHANTIER, user.companyId, tx) } });
-      }, { timeout: 60_000 });
+      await this.prisma.$transaction(
+        async (tx) => {
+          for (const data of aCreer)
+            await tx.chantier.create({
+              data: {
+                ...data,
+                reference: await this.references.next(ReferencePrefix.CHANTIER, user.companyId, tx),
+              },
+            });
+        },
+        { timeout: 60_000 },
+      );
     return { lignes: rows.length, crees: aCreer.length, ignores, erreurs, simulation };
   }
 

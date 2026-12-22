@@ -38,6 +38,13 @@ export class UsersController {
     return this.users.options(user, query);
   }
 
+  /** Declared BEFORE ':id'. Active portal accounts with no supplier / subcontractor linked. */
+  @Get('sans-portail')
+  @ApiOperation({ summary: 'Comptes fournisseur / sous-traitant sans fiche liée (portail vide)' })
+  sansPortail(@CurrentUser() admin: AuthUser) {
+    return this.users.sansPortail(admin);
+  }
+
   @Get(':id')
   findOne(@CurrentUser() admin: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.users.findOne(admin, id);

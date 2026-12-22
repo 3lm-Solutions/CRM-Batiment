@@ -14,7 +14,8 @@ export function normaliserEntete(s: string) {
 export function lireCsv(texte: string): Record<string, string>[] {
   const t = texte.replace(/^\uFEFF/, '');
   const premiere = t.split(/\r?\n/, 1)[0] ?? '';
-  const sep = (premiere.match(/;/g)?.length ?? 0) >= (premiere.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const sep =
+    (premiere.match(/;/g)?.length ?? 0) >= (premiere.match(/,/g)?.length ?? 0) ? ';' : ',';
   const lignes: string[][] = [];
   let champ = '';
   let ligne: string[] = [];
@@ -22,14 +23,19 @@ export function lireCsv(texte: string): Record<string, string>[] {
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (guillemets) {
-      if (c === '"' && t[i + 1] === '"') { champ += '"'; i++; }
-      else if (c === '"') guillemets = false;
+      if (c === '"' && t[i + 1] === '"') {
+        champ += '"';
+        i++;
+      } else if (c === '"') guillemets = false;
       else champ += c;
     } else if (c === '"') guillemets = true;
-    else if (c === sep) { ligne.push(champ); champ = ''; }
-    else if (c === '\n' || c === '\r') {
+    else if (c === sep) {
+      ligne.push(champ);
+      champ = '';
+    } else if (c === '\n' || c === '\r') {
       if (c === '\r' && t[i + 1] === '\n') i++;
-      ligne.push(champ); champ = '';
+      ligne.push(champ);
+      champ = '';
       if (ligne.some((x) => x.trim())) lignes.push(ligne);
       ligne = [];
     } else champ += c;
@@ -76,4 +82,5 @@ export function dateFr(v: string | undefined): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-export const oui = (v: string | undefined) => !!v && /^(1|o|oui|y|yes|x|vrai|true)$/i.test(v.trim());
+export const oui = (v: string | undefined) =>
+  !!v && /^(1|o|oui|y|yes|x|vrai|true)$/i.test(v.trim());

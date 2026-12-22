@@ -32,7 +32,10 @@ export class LogementsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async chantier(user: AuthUser, chantierId: number) {
-    const c = await this.prisma.chantier.findFirst({ where: { id: chantierId, companyId: user.companyId }, select: { id: true, clientId: true } });
+    const c = await this.prisma.chantier.findFirst({
+      where: { id: chantierId, companyId: user.companyId },
+      select: { id: true, clientId: true },
+    });
     if (!c) throw new NotFoundException(`Chantier #${chantierId} introuvable`);
     return c;
   }
@@ -58,7 +61,9 @@ export class LogementsService {
 
   private async assertClient(user: AuthUser, clientId?: number | null) {
     if (!clientId) return;
-    const n = await this.prisma.client.count({ where: { id: clientId, companyId: user.companyId } });
+    const n = await this.prisma.client.count({
+      where: { id: clientId, companyId: user.companyId },
+    });
     if (!n) throw new BusinessException('LIEN_INVALIDE', 'Client introuvable.');
   }
 
@@ -77,7 +82,10 @@ export class LogementsService {
 
   private doublon(e: unknown): never {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
-      throw new BusinessException('LOGEMENT_EXISTE', 'Ce bâtiment / numéro existe déjà sur ce chantier.');
+      throw new BusinessException(
+        'LOGEMENT_EXISTE',
+        'Ce bâtiment / numéro existe déjà sur ce chantier.',
+      );
     throw e;
   }
 
@@ -85,7 +93,15 @@ export class LogementsService {
     await this.chantier(user, chantierId);
     await this.assertClient(user, dto.clientId);
     return this.prisma.logement
-      .create({ data: { ...this.data(dto), numero: dto.numero.trim(), companyId: user.companyId, chantierId }, include: INCLUDE })
+      .create({
+        data: {
+          ...this.data(dto),
+          numero: dto.numero.trim(),
+          companyId: user.companyId,
+          chantierId,
+        },
+        include: INCLUDE,
+      })
       .catch((e) => this.doublon(e));
   }
 
@@ -98,14 +114,19 @@ export class LogementsService {
   async update(user: AuthUser, id: number, dto: Partial<LogementInput>) {
     await this.get(user, id);
     await this.assertClient(user, dto.clientId);
-    return this.prisma.logement.update({ where: { id }, data: this.data(dto), include: INCLUDE }).catch((e) => this.doublon(e));
+    return this.prisma.logement
+      .update({ where: { id }, data: this.data(dto), include: INCLUDE })
+      .catch((e) => this.doublon(e));
   }
 
   async remove(user: AuthUser, id: number) {
     await this.get(user, id);
     const lies = await this.prisma.savTicket.count({ where: { logementId: id } });
     if (lies)
-      throw new BusinessException('LOGEMENT_UTILISE', `${lies} ticket(s) SAV sont rattachés à ce logement : il ne peut pas être supprimé.`);
+      throw new BusinessException(
+        'LOGEMENT_UTILISE',
+        `${lies} ticket(s) SAV sont rattachés à ce logement : il ne peut pas être supprimé.`,
+      );
     await this.prisma.logement.delete({ where: { id } });
   }
 
@@ -118,9 +139,17 @@ export class LogementsService {
   async importer(user: AuthUser, chantierId: number, csv: string, simulation = false) {
     await this.chantier(user, chantierId);
     const rows = lireCsv(csv);
-    if (!rows.length) throw new BusinessException('CSV_VIDE', 'Le fichier ne contient aucune ligne (en-tête + données attendus).');
-    if (rows.length > MAX_LIGNES_IMPORT) throw new BusinessException('CSV_TROP_LONG', `${MAX_LIGNES_IMPORT} lignes au maximum.`);
-    const existants = await this.prisma.logement.findMany({ where: { chantierId }, select: { id: true, batiment: true, numero: true } });
+    if (!rows.length)
+      throw new BusinessException(
+        'CSV_VIDE',
+        'Le fichier ne contient aucune ligne (en-tête + données attendus).',
+      );
+    if (rows.length > MAX_LIGNES_IMPORT)
+      throw new BusinessException('CSV_TROP_LONG', `${MAX_LIGNES_IMPORT} lignes au maximum.`);
+    const existants = await this.prisma.logement.findMany({
+      where: { chantierId },
+      select: { id: true, batiment: true, numero: true },
+    });
     const cle = (b: string, n: string) => `${b.toLowerCase()}|${n.toLowerCase()}`;
     const index = new Map(existants.map((e) => [cle(e.batiment, e.numero), e.id]));
     const vus = new Set<string>();
@@ -134,11 +163,16 @@ export class LogementsService {
       if (!numero) return erreurs.push({ ligne, message: 'Numéro / lot manquant' });
       const batiment = col(r, 'batiment', 'bat', 'bloc', 'immeuble') ?? '';
       const k = cle(batiment, numero);
-      if (vus.has(k)) return erreurs.push({ ligne, message: `Doublon dans le fichier (${batiment ? `${batiment} ` : ''}${numero})` });
+      if (vus.has(k))
+        return erreurs.push({
+          ligne,
+          message: `Doublon dans le fichier (${batiment ? `${batiment} ` : ''}${numero})`,
+        });
       vus.add(k);
       const surfaceTxt = col(r, 'surface', 'm2', 'surfacem2');
       const surface = nombre(surfaceTxt);
-      if (surfaceTxt && surface === undefined) return erreurs.push({ ligne, message: `Surface illisible : « ${surfaceTxt} »` });
+      if (surfaceTxt && surface === undefined)
+        return erreurs.push({ ligne, message: `Surface illisible : « ${surfaceTxt} »` });
       const data = {
         batiment,
         numero,
@@ -149,8 +183,18 @@ export class LogementsService {
         notes: col(r, 'notes', 'commentaire', 'remarques') ?? null,
       };
       const id = index.get(k);
-      if (id) { majs++; if (!simulation) ops.push(this.prisma.logement.update({ where: { id }, data })); }
-      else { crees++; if (!simulation) ops.push(this.prisma.logement.create({ data: { ...data, companyId: user.companyId, chantierId } })); }
+      if (id) {
+        majs++;
+        if (!simulation) ops.push(this.prisma.logement.update({ where: { id }, data }));
+      } else {
+        crees++;
+        if (!simulation)
+          ops.push(
+            this.prisma.logement.create({
+              data: { ...data, companyId: user.companyId, chantierId },
+            }),
+          );
+      }
     });
     if (!simulation && ops.length) await this.prisma.$transaction(ops);
     return { lignes: rows.length, crees, misAJour: majs, erreurs, simulation };

@@ -31,13 +31,14 @@ describe('Couverture : référentiel, comptes et rôles (e2e)', () => {
     request(http).put(api(p)).set(auth(tk)).send(b);
   const del = (tk: string, p: string) => request(http).delete(api(p)).set(auth(tk));
 
-  const nouveauCompte = async (role: string) => {
+  const nouveauCompte = async (role: string, lien: object = {}) => {
     const email = `${tag}-${role.toLowerCase()}-${users.length}@test.fr`;
     const res = await post(admin, '/users', {
       email,
       nom: `${tag} ${role}`,
       prenom: 'Test',
       role,
+      ...lien,
     }).expect(201);
     users.push(res.body.user.id as number);
     return { id: res.body.user.id as number, email };
@@ -241,7 +242,11 @@ describe('Couverture : référentiel, comptes et rôles (e2e)', () => {
       expect(r.body.code).toBe('COMPTE_DEJA_LIE');
     }
 
-    const compte = await nouveauCompte('FOURNISSEUR');
+    // 22/12: a FOURNISSEUR account is created linked to its supplier. Created on a holder
+    // supplier, then unlinked, to test linking an existing free account below.
+    const support = await post(admin, '/fournisseurs', { nom: `${tag} Support` }).expect(201);
+    const compte = await nouveauCompte('FOURNISSEUR', { fournisseurId: support.body.id as number });
+    await put(admin, `/fournisseurs/${support.body.id}/compte`, { userId: null }).expect(200);
     await put(technico, `/fournisseurs/${id}/compte`, { userId: compte.id }).expect(403);
     const lie = await put(admin, `/fournisseurs/${id}/compte`, { userId: compte.id }).expect(200);
     expect(lie.body.userId).toBe(compte.id);

@@ -19,10 +19,7 @@ import { eligibiliteSav } from '../../pilotage/sav/sav-rules';
 import { CHANTIERS_RETOURS } from '../../pilotage/retours-client/retours-rules';
 import { completerQrFacture, FACTURE_CLIENT_SELECT } from '../../finance/factures/facture.views';
 import { CreateSavClientDto } from './espace-client.dto';
-import {
-  type ClientCreeEvent,
-  ClientEvents,
-} from '../../referentiel/clients/clients.events';
+import { type ClientCreeEvent, ClientEvents } from '../../referentiel/clients/clients.events';
 
 const VALIDITY_DAYS = 90;
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');

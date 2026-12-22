@@ -42,7 +42,11 @@ export function garantiesLegales(fin: Date, existantes: GarantieType[] = []) {
 }
 
 /** Prisma date filter of each state, for lists. */
-export function filtreEtat(etat: EtatGarantie, now = new Date(), seuilJours = ALERTE_GARANTIE_JOURS) {
+export function filtreEtat(
+  etat: EtatGarantie,
+  now = new Date(),
+  seuilJours = ALERTE_GARANTIE_JOURS,
+) {
   const seuil = new Date(now.getTime() + seuilJours * 86_400_000);
   switch (etat) {
     case 'A_VENIR':

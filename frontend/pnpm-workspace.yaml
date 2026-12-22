@@ -3,3 +3,7 @@
 allowBuilds:
   '@tailwindcss/oxide': true
   esbuild: true
+
+# Sécurité (audit du 22/12) : versions corrigées des dépendances indirectes
+overrides:
+  'ws@>=8.0.0 <8.23.0': '^8.23.0'

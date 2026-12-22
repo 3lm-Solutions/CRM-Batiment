@@ -61,19 +61,32 @@ export class SavMissionsService {
   async proposerDepuisProduit(ticketId: number) {
     const t = await this.prisma.savTicket.findUnique({
       where: { id: ticketId },
-      select: { companyId: true, sousTraitantId: true, company: { select: { savTransmissionManuelle: true } } },
+      select: {
+        companyId: true,
+        sousTraitantId: true,
+        company: { select: { savTransmissionManuelle: true } },
+      },
     });
     if (!t?.sousTraitantId) return;
     const m = await this.prisma.missionSousTraitance.create({
       data: { companyId: t.companyId, ticketId, sousTraitantId: t.sousTraitantId },
     });
-    await this.historiser(m.id, 'A_TRANSMETTRE', null, 'Proposée automatiquement (producteur du produit).');
+    await this.historiser(
+      m.id,
+      'A_TRANSMETTRE',
+      null,
+      'Proposée automatiquement (producteur du produit).',
+    );
     if (t.company.savTransmissionManuelle) await this.notifier(m.id, 'A_TRANSMETTRE');
     else await this.envoyer(m.id, null);
   }
 
   /** The responsable gives (part of) a ticket to a subcontractor of his choice, and sends it. */
-  async confier(user: AuthUser, ticketId: number, dto: { sousTraitantId: number; instructions?: string }) {
+  async confier(
+    user: AuthUser,
+    ticketId: number,
+    dto: { sousTraitantId: number; instructions?: string },
+  ) {
     const ticket = await this.prisma.savTicket.findFirst({
       where: { id: ticketId, companyId: user.companyId },
       select: { id: true, statut: true },
@@ -85,13 +98,30 @@ export class SavMissionsService {
       where: { id: dto.sousTraitantId, companyId: user.companyId, statut: 'ACTIF' },
       select: { id: true },
     });
-    if (!st) throw new BusinessException('SOUS_TRAITANT_INTROUVABLE', 'Sous-traitant introuvable ou inactif.');
+    if (!st)
+      throw new BusinessException(
+        'SOUS_TRAITANT_INTROUVABLE',
+        'Sous-traitant introuvable ou inactif.',
+      );
     const deja = await this.prisma.missionSousTraitance.count({
-      where: { ticketId, sousTraitantId: st.id, statut: { in: [...MISSION_ACTIVE, 'A_TRANSMETTRE'] } },
+      where: {
+        ticketId,
+        sousTraitantId: st.id,
+        statut: { in: [...MISSION_ACTIVE, 'A_TRANSMETTRE'] },
+      },
     });
-    if (deja) throw new BusinessException('MISSION_EXISTANTE', 'Ce sous-traitant a déjà une mission en cours sur ce ticket.');
+    if (deja)
+      throw new BusinessException(
+        'MISSION_EXISTANTE',
+        'Ce sous-traitant a déjà une mission en cours sur ce ticket.',
+      );
     const m = await this.prisma.missionSousTraitance.create({
-      data: { companyId: user.companyId, ticketId, sousTraitantId: st.id, instructions: dto.instructions ?? null },
+      data: {
+        companyId: user.companyId,
+        ticketId,
+        sousTraitantId: st.id,
+        instructions: dto.instructions ?? null,
+      },
     });
     await this.historiser(m.id, 'A_TRANSMETTRE', user.id, 'Mission créée par le responsable SAV.');
     await this.envoyer(m.id, user.id);
@@ -102,7 +132,10 @@ export class SavMissionsService {
     const m = await this.mission(user, id);
     this.assertStatut(m.statut, ['A_TRANSMETTRE']);
     if (dto.instructions !== undefined)
-      await this.prisma.missionSousTraitance.update({ where: { id }, data: { instructions: dto.instructions } });
+      await this.prisma.missionSousTraitance.update({
+        where: { id },
+        data: { instructions: dto.instructions },
+      });
     await this.envoyer(id, user.id);
     return this.mission(user, id);
   }
@@ -114,7 +147,15 @@ export class SavMissionsService {
       select: {
         ticketId: true,
         companyId: true,
-        sousTraitant: { select: { id: true, nom: true, email: true, userId: true, utilisateur: { select: { actif: true } } } },
+        sousTraitant: {
+          select: {
+            id: true,
+            nom: true,
+            email: true,
+            userId: true,
+            utilisateur: { select: { actif: true } },
+          },
+        },
         company: { select: { nom: true, savDelaiAcceptationHeures: true } },
         ticket: {
           select: {
@@ -127,7 +168,8 @@ export class SavMissionsService {
       },
     });
     const now = new Date();
-    const portail = m.sousTraitant.userId && m.sousTraitant.utilisateur?.actif ? m.sousTraitant.userId : null;
+    const portail =
+      m.sousTraitant.userId && m.sousTraitant.utilisateur?.actif ? m.sousTraitant.userId : null;
     await this.prisma.$transaction([
       this.prisma.missionSousTraitance.update({
         where: { id },
@@ -138,7 +180,10 @@ export class SavMissionsService {
           relanceNotifieeAt: null,
         },
       }),
-      this.prisma.savTicket.update({ where: { id: m.ticketId }, data: { sousTraitantId: m.sousTraitant.id } }),
+      this.prisma.savTicket.update({
+        where: { id: m.ticketId },
+        data: { sousTraitantId: m.sousTraitant.id },
+      }),
     ]);
     await this.historiser(id, 'TRANSMISE', userId, null);
     if (m.sousTraitant.email)
@@ -165,7 +210,10 @@ export class SavMissionsService {
     await this.maj(id, { statut: 'ACCEPTEE', accepteeAt: new Date() }, user.id, null);
     // His account takes the ticket (he then works it like an agent)
     if (m.sousTraitant.userId)
-      await this.prisma.savTicket.update({ where: { id: m.ticketId }, data: { assignedToId: m.sousTraitant.userId } });
+      await this.prisma.savTicket.update({
+        where: { id: m.ticketId },
+        data: { assignedToId: m.sousTraitant.userId },
+      });
     await this.notifier(id, 'ACCEPTEE');
     return this.mission(user, id);
   }
@@ -184,7 +232,11 @@ export class SavMissionsService {
     const m = await this.mission(user, id);
     this.assertStatut(m.statut, MISSION_ACTIVE);
     await this.prisma.savTicketNote.create({
-      data: { ticketId: m.ticketId, userId: user.id, contenu: `Question du sous-traitant : ${dto.message}` },
+      data: {
+        ticketId: m.ticketId,
+        userId: user.id,
+        contenu: `Question du sous-traitant : ${dto.message}`,
+      },
     });
     await this.historiser(id, m.statut, user.id, `Demande d’informations : ${dto.message}`);
     await this.notifier(id, 'INFOS', dto.message);
@@ -199,8 +251,10 @@ export class SavMissionsService {
   ) {
     const m = await this.mission(user, id);
     this.assertStatut(m.statut, ['ACCEPTEE', 'RDV_PROPOSE', 'PLANIFIEE', 'REPRISE_DEMANDEE']);
-    if (dto.fin <= dto.debut) throw new BusinessException('CRENEAU_INVALIDE', 'La fin doit être après le début.');
-    if (dto.debut < new Date()) throw new BusinessException('CRENEAU_PASSE', 'Proposez un créneau à venir.');
+    if (dto.fin <= dto.debut)
+      throw new BusinessException('CRENEAU_INVALIDE', 'La fin doit être après le début.');
+    if (dto.debut < new Date())
+      throw new BusinessException('CRENEAU_PASSE', 'Proposez un créneau à venir.');
     const technicienChange = m.technicienNom && m.technicienNom !== dto.technicienNom;
     await this.maj(
       id,
@@ -244,7 +298,12 @@ export class SavMissionsService {
         },
       });
     });
-    await this.maj(id, { statut: 'PLANIFIEE', creneauValideAt: new Date(), interventionId: i.id }, user.id, null);
+    await this.maj(
+      id,
+      { statut: 'PLANIFIEE', creneauValideAt: new Date(), interventionId: i.id },
+      user.id,
+      null,
+    );
     await this.notifier(id, 'PLANIFIEE', creneau(m.creneauDebut!, m.creneauFin!));
     return { mission: await this.mission(user, id), debut: m.creneauDebut!, fin: m.creneauFin! };
   }
@@ -252,7 +311,12 @@ export class SavMissionsService {
   async refuserRdv(user: AuthUser, id: number, dto: { motif: string }) {
     const m = await this.mission(user, id);
     this.assertStatut(m.statut, ['RDV_PROPOSE']);
-    await this.maj(id, { statut: m.interventionId ? 'PLANIFIEE' : 'ACCEPTEE' }, user.id, `Créneau refusé : ${dto.motif}`);
+    await this.maj(
+      id,
+      { statut: m.interventionId ? 'PLANIFIEE' : 'ACCEPTEE' },
+      user.id,
+      `Créneau refusé : ${dto.motif}`,
+    );
     await this.notifier(id, 'RDV_REFUSE', dto.motif);
     return this.mission(user, id);
   }
@@ -260,7 +324,12 @@ export class SavMissionsService {
   async valider(user: AuthUser, id: number, dto: { commentaire?: string }) {
     const m = await this.mission(user, id);
     this.assertStatut(m.statut, ['CR_SOUMIS']);
-    await this.maj(id, { statut: 'VALIDEE', valideeAt: new Date(), validePar: { connect: { id: user.id } } }, user.id, dto.commentaire ?? null);
+    await this.maj(
+      id,
+      { statut: 'VALIDEE', valideeAt: new Date(), validePar: { connect: { id: user.id } } },
+      user.id,
+      dto.commentaire ?? null,
+    );
     await this.notifier(id, 'VALIDEE');
     return this.mission(user, id);
   }
@@ -268,7 +337,17 @@ export class SavMissionsService {
   async demanderReprise(user: AuthUser, id: number, dto: { motif: string }) {
     const m = await this.mission(user, id);
     this.assertStatut(m.statut, ['CR_SOUMIS', 'VALIDEE']);
-    await this.maj(id, { statut: 'REPRISE_DEMANDEE', repriseMotif: dto.motif, nbReprises: { increment: 1 }, valideeAt: null }, user.id, dto.motif);
+    await this.maj(
+      id,
+      {
+        statut: 'REPRISE_DEMANDEE',
+        repriseMotif: dto.motif,
+        nbReprises: { increment: 1 },
+        valideeAt: null,
+      },
+      user.id,
+      dto.motif,
+    );
     await this.notifier(id, 'REPRISE_DEMANDEE', dto.motif);
     return this.mission(user, id);
   }
@@ -304,7 +383,12 @@ export class SavMissionsService {
     if (!m) return;
     if (etape === 'DEMARREE') await this.maj(m.id, { statut: 'EN_COURS' }, null, null);
     else {
-      await this.maj(m.id, { statut: 'CR_SOUMIS', compteRendu: travaux ?? null, crSoumisAt: new Date() }, null, 'Compte rendu soumis au contrôle.');
+      await this.maj(
+        m.id,
+        { statut: 'CR_SOUMIS', compteRendu: travaux ?? null, crSoumisAt: new Date() },
+        null,
+        'Compte rendu soumis au contrôle.',
+      );
       await this.notifier(m.id, 'CR_SOUMIS');
     }
   }
@@ -332,15 +416,31 @@ export class SavMissionsService {
   async aTraiter(user: AuthUser) {
     const where: Prisma.MissionSousTraitanceWhereInput =
       user.role === Role.SOUS_TRAITANT
-        ? { companyId: user.companyId, sousTraitant: { userId: user.id }, statut: { in: ['TRANSMISE', 'ACCEPTEE', 'REPRISE_DEMANDEE'] } }
-        : { companyId: user.companyId, statut: { in: ['A_TRANSMETTRE', 'RDV_PROPOSE', 'CR_SOUMIS', 'REFUSEE'] }, ticket: { statut: { notIn: ['CLOTURE', 'REJETE'] } } };
+        ? {
+            companyId: user.companyId,
+            sousTraitant: { userId: user.id },
+            statut: { in: ['TRANSMISE', 'ACCEPTEE', 'REPRISE_DEMANDEE'] },
+          }
+        : {
+            companyId: user.companyId,
+            statut: { in: ['A_TRANSMETTRE', 'RDV_PROPOSE', 'CR_SOUMIS', 'REFUSEE'] },
+            ticket: { statut: { notIn: ['CLOTURE', 'REJETE'] } },
+          };
     return this.prisma.missionSousTraitance.findMany({
       where,
       orderBy: { updatedAt: 'desc' },
       take: 50,
       include: {
         sousTraitant: { select: { id: true, nom: true } },
-        ticket: { select: { id: true, reference: true, titre: true, priorite: true, client: { select: { nom: true } } } },
+        ticket: {
+          select: {
+            id: true,
+            reference: true,
+            titre: true,
+            priorite: true,
+            client: { select: { nom: true } },
+          },
+        },
       },
     });
   }
@@ -368,16 +468,35 @@ export class SavMissionsService {
 
   private assertStatut(actuel: MissionStatut, permis: MissionStatut[]) {
     if (!permis.includes(actuel))
-      throw new BusinessException('MISSION_STATUT', 'Cette action n’est pas possible à cette étape de la mission. Rechargez.');
+      throw new BusinessException(
+        'MISSION_STATUT',
+        'Cette action n’est pas possible à cette étape de la mission. Rechargez.',
+      );
   }
 
-  private async maj(id: number, data: Prisma.MissionSousTraitanceUpdateInput, userId: number | null, commentaire: string | null) {
-    const m = await this.prisma.missionSousTraitance.update({ where: { id }, data, select: { statut: true } });
+  private async maj(
+    id: number,
+    data: Prisma.MissionSousTraitanceUpdateInput,
+    userId: number | null,
+    commentaire: string | null,
+  ) {
+    const m = await this.prisma.missionSousTraitance.update({
+      where: { id },
+      data,
+      select: { statut: true },
+    });
     await this.historiser(id, m.statut, userId, commentaire);
   }
 
-  private historiser(missionId: number, statut: MissionStatut, userId: number | null, commentaire: string | null) {
-    return this.prisma.missionHistorique.create({ data: { missionId, statut, userId, commentaire } });
+  private historiser(
+    missionId: number,
+    statut: MissionStatut,
+    userId: number | null,
+    commentaire: string | null,
+  ) {
+    return this.prisma.missionHistorique.create({
+      data: { missionId, statut, userId, commentaire },
+    });
   }
 
   /** The ticket is no longer the subcontractor's: back to the responsable to give it to someone else. */
@@ -386,7 +505,10 @@ export class SavMissionsService {
       where: { ticketId, statut: { in: MISSION_ACTIVE } },
       select: { sousTraitantId: true },
     });
-    const t = await this.prisma.savTicket.findUniqueOrThrow({ where: { id: ticketId }, select: { assignedToId: true } });
+    const t = await this.prisma.savTicket.findUniqueOrThrow({
+      where: { id: ticketId },
+      select: { assignedToId: true },
+    });
     await this.prisma.savTicket.update({
       where: { id: ticketId },
       data: {
@@ -403,7 +525,9 @@ export class SavMissionsService {
         companyId: true,
         ticketId: true,
         ticket: { select: { reference: true, titre: true } },
-        sousTraitant: { select: { nom: true, userId: true, utilisateur: { select: { actif: true } } } },
+        sousTraitant: {
+          select: { nom: true, userId: true, utilisateur: { select: { actif: true } } },
+        },
       },
     });
     if (!m) return;

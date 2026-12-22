@@ -157,7 +157,7 @@ const FOND = rgb(0.95, 0.96, 0.97);
 export async function construirePdf(data: PdfDocumentData): Promise<Buffer> {
   const doc = await PDFDocument.create();
   doc.setTitle(pdfTexte(`${data.titre} ${data.reference}`));
-  doc.setProducer('BATIFLOW');
+  doc.setProducer('BÂTLIA');
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const gras = await doc.embedFont(StandardFonts.HelveticaBold);
   const largeurUtile = A4[0] - 2 * MARGE;

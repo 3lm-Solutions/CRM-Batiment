@@ -358,14 +358,19 @@ describe('Couverture : chantiers, logements, installations, sous-traitants (e2e)
     const deja = await put(admin, `/sous-traitants/${id}/compte`, { userId: seedSt }).expect(422);
     expect(deja.body.code).toBe('COMPTE_DEJA_LIE');
 
+    // 22/12: a SOUS_TRAITANT account is created linked to its subcontractor. Created on a
+    // holder record, then unlinked, to test linking an existing free account below.
     const email = `${tag}-st@test.fr`;
+    const support = await nouveauST('Support compte');
     const nouveau = await post(admin, '/users', {
       email,
       nom: `${tag} ST`,
       prenom: 'Test',
       role: 'SOUS_TRAITANT',
+      sousTraitantId: support,
     }).expect(201);
     const userId = nouveau.body.user.id as number;
+    await put(admin, `/sous-traitants/${support}/compte`, { userId: null }).expect(200);
     await put(technico, `/sous-traitants/${id}/compte`, { userId }).expect(403);
     expect(
       (await put(admin, `/sous-traitants/${id}/compte`, { userId }).expect(200)).body.userId,

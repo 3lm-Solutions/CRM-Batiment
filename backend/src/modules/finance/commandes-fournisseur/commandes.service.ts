@@ -10,6 +10,7 @@ import {
   toDecimal,
   toSkipTake,
 } from '../../../common';
+import { toDates } from '../../../common/dates/to-dates';
 import { CommandeFournisseurStatut, Prisma, Role, Unite } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { DbClient } from '../../../prisma/prisma.types';
@@ -257,7 +258,11 @@ export class CommandesService {
     if (commande.statutLivraison !== 'CREEE') {
       throw new BusinessException('COMMANDE_ENVOYEE', 'Une commande envoyée ne se modifie plus.');
     }
-    await this.prisma.commandeFournisseur.update({ where: { id }, data: dto });
+    // « 2026-12-22 » (date picker, mobile) passes @IsDateString but Prisma wants a Date: 500 before
+    await this.prisma.commandeFournisseur.update({
+      where: { id },
+      data: toDates(dto, ['dateLivraisonPrevue']),
+    });
     return this.findOne(user, id);
   }
 

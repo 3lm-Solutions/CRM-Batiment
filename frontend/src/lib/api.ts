@@ -70,7 +70,7 @@ export function toProblem(error: unknown): ApiProblem {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       return { status: 0, message: 'Le serveur met trop de temps à répondre. Réessayez.' };
     }
-    if (!error.response) return { status: 0, message: 'Serveur injoignable. Vérifiez votre connexion ou que l’API est démarrée.' };
+    if (!error.response) return { status: 0, message: 'Serveur injoignable. Vérifiez votre connexion internet puis réessayez.' };
     const data = error.response.data as ApiErrorResponse | undefined;
     const status = error.response.status;
     const fromServer = Array.isArray(data?.message) ? data.message.join(' · ') : data?.message;
@@ -80,4 +80,11 @@ export function toProblem(error: unknown): ApiProblem {
   return { status: 0, message: 'Erreur inattendue. Rechargez la page et réessayez.' };
 }
 
-export const errorMessage = (error: unknown) => toProblem(error).message;
+/**
+ * Message shown to the user. On a server error, the short reference of the request is added:
+ * the user can give it to support, who finds the exact error in the logs.
+ */
+export const errorMessage = (error: unknown) => {
+  const { status, message, requestId } = toProblem(error);
+  return status >= 500 && requestId ? `${message} (référence : ${requestId.slice(0, 8)})` : message;
+};

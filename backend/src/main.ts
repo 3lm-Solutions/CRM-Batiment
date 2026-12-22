@@ -22,7 +22,7 @@ async function bootstrap(): Promise<void> {
   // Swagger only outside production (no public map of the API)
   if (!isProd) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('CRM Bâtiment — API')
+      .setTitle('BÂTLIA — API')
       .setDescription(
         'API REST du CRM pour société de bâtiment.\n\n' +
           "**Authentification** : système fermé — seul l'Admin crée les comptes.\n" +

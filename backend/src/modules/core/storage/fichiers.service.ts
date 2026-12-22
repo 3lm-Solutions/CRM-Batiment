@@ -269,8 +269,12 @@ export class FichiersService {
       if (SAV_EQUIPE.includes(user.role)) return true;
       if (user.role !== Role.CHEF_CHANTIER) return false;
       const owner = f.garantieId
-        ? await this.prisma.garantie.count({ where: { id: f.garantieId, chantier: { chefChantierId: user.id } } })
-        : await this.prisma.reserve.count({ where: { id: f.reserveId!, chantier: { chefChantierId: user.id } } });
+        ? await this.prisma.garantie.count({
+            where: { id: f.garantieId, chantier: { chefChantierId: user.id } },
+          })
+        : await this.prisma.reserve.count({
+            where: { id: f.reserveId!, chantier: { chefChantierId: user.id } },
+          });
       return owner > 0;
     }
 
@@ -278,7 +282,10 @@ export class FichiersService {
     if (f.ordreMaintenanceId) {
       if (SAV_EQUIPE.includes(user.role)) return true;
       const n = await this.prisma.ordreMaintenance.count({
-        where: { id: f.ordreMaintenanceId, OR: [{ technicienId: user.id }, { sousTraitant: { userId: user.id } }] },
+        where: {
+          id: f.ordreMaintenanceId,
+          OR: [{ technicienId: user.id }, { sousTraitant: { userId: user.id } }],
+        },
       });
       return n > 0;
     }

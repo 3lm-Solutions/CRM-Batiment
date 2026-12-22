@@ -23,10 +23,39 @@ describe('toHttpError', () => {
     });
   });
 
-  it('maps a unique violation to 409 DUPLICATE', () => {
-    const err = toHttpError(prismaError('P2002', { target: ['reference'] }));
+  it('maps a unique violation to 409 DUPLICATE, with the field in plain French', () => {
+    const err = toHttpError(prismaError('P2002', { target: ['companyId', 'reference'] }));
     expect(err).toMatchObject({ status: 409, code: 'DUPLICATE' });
-    expect(err.message).toContain('reference');
+    expect(err.message).toBe('Cette référence est déjà utilisée.');
+    expect(toHttpError(prismaError('P2002', { target: ['email'] })).message).toBe(
+      'Cet email est déjà utilisé.',
+    );
+    // unknown column: no technical name shown to the user
+    const inconnu = toHttpError(prismaError('P2002', { target: ['companyId', 'xyz_col'] }));
+    expect(inconnu.message).toBe('Un enregistrement avec cette valeur existe déjà.');
+    expect(inconnu.message).not.toContain('xyz_col');
+  });
+
+  it('turns a value Prisma refuses (bad date, wrong type) into a 400, not a 500', () => {
+    const err = toHttpError(
+      new Prisma.PrismaClientValidationError('Invalid value for argument `date`', {
+        clientVersion: 'test',
+      }),
+    );
+    expect(err).toMatchObject({ status: 400, code: 'DONNEES_INVALIDES' });
+    expect(err.message).not.toMatch(/argument|Prisma/);
+  });
+
+  it('does not tell production users to run a command', () => {
+    const avant = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const err = toHttpError(prismaError('P2022'));
+      expect(err).toMatchObject({ status: 503, code: 'BASE_PAS_A_JOUR' });
+      expect(err.message).not.toMatch(/pnpm/);
+    } finally {
+      process.env.NODE_ENV = avant;
+    }
   });
 
   it('maps a foreign-key violation (Restrict) to 409 RESOURCE_IN_USE', () => {
@@ -44,12 +73,23 @@ describe('toHttpError', () => {
     });
   });
 
-  it('hides unknown errors behind a generic 500', () => {
-    expect(toHttpError(new Error('secret stack detail'))).toEqual({
-      status: 500,
-      message: 'Erreur interne du serveur',
-      code: 'INTERNAL_ERROR',
+  it('keeps the 413 of a body that is too large (Express body parser), in French', () => {
+    const trop = Object.assign(new Error('request entity too large'), {
+      type: 'entity.too.large',
+      status: 413,
+      expose: true,
     });
+    expect(toHttpError(trop)).toMatchObject({ status: 413, code: 'CORPS_TROP_GROS' });
+    expect(toHttpError(trop).message).toMatch(/volumineux/);
+  });
+
+  it('hides unknown errors behind a generic 500', () => {
+    const err = toHttpError(new Error('secret stack detail'));
+    expect(err).toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+    expect(err.message).toBe(
+      'Une erreur inattendue s’est produite. Réessayez ; si cela continue, contactez le support.',
+    );
+    expect(JSON.stringify(err)).not.toContain('secret');
   });
 
   it('translates English messages written by the framework', () => {

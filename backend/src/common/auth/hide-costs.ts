@@ -61,7 +61,12 @@ export function stripAmounts<T>(data: T): T {
  * Roles that never see purchase costs. 18/11 (lot B): an installer (SOUS_TRAITANT) reading the
  * orders of his missions sees no price either; the SAV roles neither.
  */
-const SANS_COUTS: Role[] = [Role.CHEF_CHANTIER, Role.SOUS_TRAITANT, Role.RESPONSABLE_SAV, Role.AGENT_SAV];
+const SANS_COUTS: Role[] = [
+  Role.CHEF_CHANTIER,
+  Role.SOUS_TRAITANT,
+  Role.RESPONSABLE_SAV,
+  Role.AGENT_SAV,
+];
 
 export const seesCosts = (user: Pick<AuthUser, 'role'>) => !SANS_COUTS.includes(user.role);
 

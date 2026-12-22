@@ -248,6 +248,14 @@ export class ProspectsService {
   }
 
   async rouvrir(user: AuthUser, id: number) {
+    // NOUVEAU → A_QUALIFIER is a valid move (coordinates completed), but it is not a « reopening »:
+    // only a rejected prospect can be reopened.
+    const p = await this.findOne(user, id);
+    if (p.statut !== 'REJETE')
+      throw new BusinessException(
+        'PROSPECT_NON_REJETE',
+        'Seul un prospect rejeté peut être rouvert.',
+      );
     return this.transition(user, id, 'A_QUALIFIER', { motifRejet: null });
   }
 

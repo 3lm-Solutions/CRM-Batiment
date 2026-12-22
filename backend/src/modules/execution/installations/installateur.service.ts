@@ -283,7 +283,7 @@ export class InstallateurService {
       return {
         valide: false,
         motif: 'QR_INCONNU',
-        message: 'Ce QR code n’est pas un PV BATIFLOW.',
+        message: 'Ce QR code n’est pas un PV BÂTLIA.',
       };
     const st = await this.moi(user);
     const i = await this.prisma.installation.findFirst({

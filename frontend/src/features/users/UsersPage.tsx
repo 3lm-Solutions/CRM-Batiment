@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { KeyRound, Pencil, Plus, Power, Trash2 } from 'lucide-react';
+import { AlertTriangle, KeyRound, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { ROLE_LABELS, type Role } from '@/shared';
 import { z } from 'zod';
@@ -9,7 +10,9 @@ import { Badge, Button, Card, ConfirmDialog, DataTable, ErrorState, Input, Modal
 import { errorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { useAuth } from '../auth/auth-context';
-import { useCreateUser, useUpdateUser, useUserAction, useUsers, type User, type UsersQuery } from './api';
+import { useFournisseurs } from '../fournisseurs/api';
+import { useSousTraitants } from '../sous-traitants/api';
+import { useCreateUser, useSansPortail, useUpdateUser, useUserAction, useUsers, type User, type UsersQuery } from './api';
 import { zPhone } from '@/lib/validation';
 
 const ROLES = Object.keys(ROLE_LABELS) as [Role, ...Role[]];
@@ -21,6 +24,8 @@ const schema = z.object({
   nom: z.string().trim().min(1, 'Obligatoire'),
   role: z.enum(ROLES),
   telephone: zPhone,
+  /** Supplier / subcontractor record of a portal account (id as text, from the select) */
+  ficheId: z.string().optional(),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -31,10 +36,21 @@ function UserFormModal({ user, open, onClose }: { user?: User; open: boolean; on
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: user
-      ? { email: user.email, prenom: user.prenom, nom: user.nom, role: user.role, telephone: user.telephone ?? '' }
-      : { email: '', prenom: '', nom: '', role: 'TECHNICO', telephone: '' },
+      ? { email: user.email, prenom: user.prenom, nom: user.nom, role: user.role, telephone: user.telephone ?? '', ficheId: '' }
+      : { email: '', prenom: '', nom: '', role: 'TECHNICO', telephone: '', ficheId: '' },
   });
   const error = create.error ?? update.error;
+
+  // A FOURNISSEUR / SOUS_TRAITANT account opens the portal of ONE record: chosen when the account
+  // is created or given this role (the API refuses a portal account without it).
+  const role = useWatch({ control: form.control, name: 'role' });
+  const portail = role === 'FOURNISSEUR' ? 'fournisseur' : role === 'SOUS_TRAITANT' ? 'sous-traitant' : null;
+  const ficheRequise = !!portail && (!user || user.role !== role);
+  const fournisseurs = useFournisseurs({ page: 1, limit: 100, actif: 'true' }, ficheRequise && portail === 'fournisseur');
+  const sousTraitants = useSousTraitants({ page: 1, limit: 100 }, ficheRequise && portail === 'sous-traitant');
+  const fichesLibres = (portail === 'fournisseur' ? fournisseurs.data?.data : sousTraitants.data?.data)
+    ?.filter((f) => !f.userId)
+    .map((f) => ({ value: String(f.id), label: f.nom }));
 
   const close = () => {
     setCreated(null);
@@ -43,8 +59,17 @@ function UserFormModal({ user, open, onClose }: { user?: User; open: boolean; on
     onClose();
   };
 
-  const submit = form.handleSubmit(({ email, ...v }) => {
-    const body = { ...v, telephone: v.telephone || null };
+  const submit = form.handleSubmit(({ email, ficheId, ...v }) => {
+    if (ficheRequise && !ficheId) {
+      form.setError('ficheId', { message: `Choisissez le ${portail} de ce compte : sans lui, le compte n’ouvre aucun portail.` });
+      return;
+    }
+    const lien = ficheRequise
+      ? portail === 'fournisseur'
+        ? { fournisseurId: Number(ficheId) }
+        : { sousTraitantId: Number(ficheId) }
+      : {};
+    const body = { ...v, telephone: v.telephone || null, ...lien };
     if (user) {
       update.mutate({ id: user.id, ...body }, { onSuccess: () => { toast.success('Utilisateur modifié'); close(); } });
     } else {
@@ -93,6 +118,25 @@ function UserFormModal({ user, open, onClose }: { user?: User; open: boolean; on
           <Select label="Rôle" required options={ROLE_OPTIONS} {...form.register('role')} />
           <Input label="Téléphone" type="tel" error={form.formState.errors.telephone?.message} {...form.register('telephone')} />
         </div>
+        {ficheRequise && (
+          <div className="space-y-1">
+            <Select
+              label={portail === 'fournisseur' ? 'Fournisseur du compte' : 'Sous-traitant du compte'}
+              required
+              placeholder="Choisir…"
+              options={fichesLibres ?? []}
+              error={form.formState.errors.ficheId?.message}
+              {...form.register('ficheId')}
+            />
+            <p className="text-xs text-slate-500">
+              Le compte ouvre le portail de cette fiche. Elle n’est pas dans la liste ? Créez-la d’abord dans{' '}
+              <Link className="font-medium text-brand-700 underline" to={portail === 'fournisseur' ? '/fournisseurs' : '/sous-traitants'}>
+                {portail === 'fournisseur' ? 'Fournisseurs' : 'Sous-traitants'}
+              </Link>
+              {' '}(seules les fiches sans compte sont proposées).
+            </p>
+          </div>
+        )}
         {error && <p role="alert" className="text-sm text-red-600">{errorMessage(error)}</p>}
       </form>
     </Modal>
@@ -127,9 +171,32 @@ export function UsersPage() {
       },
     );
 
+  const sansPortail = useSansPortail();
+
   return (
     <>
       <PageHeader title="Utilisateurs" description="Comptes de l’entreprise et rôles" actions={<Button icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Nouvel utilisateur</Button>} />
+      {!!sansPortail.data?.length && (
+        <div role="alert" className="mb-4 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              {sansPortail.data.length === 1 ? '1 compte n’ouvre aucun portail' : `${sansPortail.data.length} comptes n’ouvrent aucun portail`}
+            </p>
+            <ul className="mt-1 list-disc pl-5">
+              {sansPortail.data.map((u) => (
+                <li key={u.id}>
+                  {u.prenom} {u.nom} ({ROLE_LABELS[u.role]}) — à lier depuis{' '}
+                  <Link className="font-medium underline" to={u.role === 'FOURNISSEUR' ? '/fournisseurs' : '/sous-traitants'}>
+                    {u.role === 'FOURNISSEUR' ? 'Fournisseurs' : 'Sous-traitants'}
+                  </Link>
+                  , ou à désactiver.
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
       <Card>
         <div className="flex flex-wrap gap-3 border-b border-gray-100 px-6 py-4 dark:border-slate-800">
           <SearchInput value={query.search ?? ''} onChange={(search) => setQuery((q) => ({ ...q, search, page: 1 }))} placeholder="Nom, prénom, email…" />

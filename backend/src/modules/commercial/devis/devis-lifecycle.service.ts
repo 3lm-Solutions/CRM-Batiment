@@ -492,7 +492,7 @@ export class DevisLifecycleService {
       return {
         valide: false,
         motif: 'QR_INCONNU',
-        message: 'Ce QR code n’est pas un devis BATIFLOW.',
+        message: 'Ce QR code n’est pas un devis BÂTLIA.',
       };
     const [, idTexte, versionTexte, code] = m;
     const devis = await this.prisma.devis.findFirst({

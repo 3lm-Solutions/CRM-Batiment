@@ -222,22 +222,56 @@ export class NotificationsListener {
   async savMission(e: MissionEvent) {
     const d = e.detail ? ` — ${e.detail}` : '';
     const versSousTraitant: Partial<Record<MissionEvent['type'], [string, string]>> = {
-      TRANSMISE: [`Nouvelle mission SAV ${e.reference}`, `${e.titre}. Acceptez-la ou refusez-la depuis votre portail.`],
+      TRANSMISE: [
+        `Nouvelle mission SAV ${e.reference}`,
+        `${e.titre}. Acceptez-la ou refusez-la depuis votre portail.`,
+      ],
       PLANIFIEE: [`Créneau validé — ${e.reference}`, `Intervention confirmée${d}.`],
       RDV_REFUSE: [`Créneau refusé — ${e.reference}`, `Proposez un autre créneau${d}.`],
       VALIDEE: [`Intervention validée — ${e.reference}`, 'Votre compte rendu a été validé. Merci.'],
-      REPRISE_DEMANDEE: [`Reprise demandée — ${e.reference}`, `Le responsable SAV demande une correction${d}.`],
+      REPRISE_DEMANDEE: [
+        `Reprise demandée — ${e.reference}`,
+        `Le responsable SAV demande une correction${d}.`,
+      ],
       ANNULEE: [`Mission annulée — ${e.reference}`, `La mission vous est retirée${d}.`],
     };
-    const versResponsable: Partial<Record<MissionEvent['type'], [string, string, 'INFO' | 'ALERTE']>> = {
-      A_TRANSMETTRE: [`Ticket ${e.reference} à transmettre à ${e.sousTraitantNom}`, `${e.titre} — produit réalisé par ce sous-traitant : confirmez la transmission.`, 'INFO'],
-      TRANSMISE: [`Ticket ${e.reference} transmis à ${e.sousTraitantNom}`, e.sousTraitantUserId ? e.titre : `${e.titre} — ${e.sousTraitantNom} n’a pas de compte portail : suivez la mission avec lui.`, e.sousTraitantUserId ? 'INFO' : 'ALERTE'],
+    const versResponsable: Partial<
+      Record<MissionEvent['type'], [string, string, 'INFO' | 'ALERTE']>
+    > = {
+      A_TRANSMETTRE: [
+        `Ticket ${e.reference} à transmettre à ${e.sousTraitantNom}`,
+        `${e.titre} — produit réalisé par ce sous-traitant : confirmez la transmission.`,
+        'INFO',
+      ],
+      TRANSMISE: [
+        `Ticket ${e.reference} transmis à ${e.sousTraitantNom}`,
+        e.sousTraitantUserId
+          ? e.titre
+          : `${e.titre} — ${e.sousTraitantNom} n’a pas de compte portail : suivez la mission avec lui.`,
+        e.sousTraitantUserId ? 'INFO' : 'ALERTE',
+      ],
       ACCEPTEE: [`${e.sousTraitantNom} accepte la mission ${e.reference}`, e.titre, 'INFO'],
-      REFUSEE: [`${e.sousTraitantNom} refuse la mission ${e.reference}`, `Motif : ${e.detail ?? '—'}. Réaffectez le ticket ou reprenez-le en interne.`, 'ALERTE'],
-      SANS_REPONSE: [`Pas de réponse de ${e.sousTraitantNom} — ${e.reference}`, 'Le délai d’acceptation est dépassé : relancez-le, réaffectez ou escaladez.', 'ALERTE'],
+      REFUSEE: [
+        `${e.sousTraitantNom} refuse la mission ${e.reference}`,
+        `Motif : ${e.detail ?? '—'}. Réaffectez le ticket ou reprenez-le en interne.`,
+        'ALERTE',
+      ],
+      SANS_REPONSE: [
+        `Pas de réponse de ${e.sousTraitantNom} — ${e.reference}`,
+        'Le délai d’acceptation est dépassé : relancez-le, réaffectez ou escaladez.',
+        'ALERTE',
+      ],
       INFOS: [`Question de ${e.sousTraitantNom} — ${e.reference}`, e.detail ?? '', 'INFO'],
-      RDV_PROPOSE: [`Créneau proposé par ${e.sousTraitantNom} — ${e.reference}`, `À valider${d}.`, 'INFO'],
-      CR_SOUMIS: [`Compte rendu à contrôler — ${e.reference}`, `${e.sousTraitantNom} a terminé son intervention : validez ou demandez une reprise.`, 'INFO'],
+      RDV_PROPOSE: [
+        `Créneau proposé par ${e.sousTraitantNom} — ${e.reference}`,
+        `À valider${d}.`,
+        'INFO',
+      ],
+      CR_SOUMIS: [
+        `Compte rendu à contrôler — ${e.reference}`,
+        `${e.sousTraitantNom} a terminé son intervention : validez ou demandez une reprise.`,
+        'INFO',
+      ],
     };
     const st = versSousTraitant[e.type];
     if (st && e.sousTraitantUserId)

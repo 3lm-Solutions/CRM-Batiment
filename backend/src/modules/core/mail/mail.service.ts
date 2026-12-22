@@ -52,13 +52,22 @@ export class MailService {
     } catch (error) {
       ok = false;
       erreur = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Échec d'envoi de « ${mail.subject} » à ${to}`, error instanceof Error ? error.stack : erreur);
+      this.logger.error(
+        `Échec d'envoi de « ${mail.subject} » à ${to}`,
+        error instanceof Error ? error.stack : erreur,
+      );
     }
     if (meta) await this.journaliser(to, mail, meta, ok, erreur);
     return ok;
   }
 
-  private async journaliser(to: string, mail: RenderedMail, meta: EnvoiMeta, ok: boolean, erreur: string | null) {
+  private async journaliser(
+    to: string,
+    mail: RenderedMail,
+    meta: EnvoiMeta,
+    ok: boolean,
+    erreur: string | null,
+  ) {
     try {
       await this.prisma.envoiNotification.create({
         data: {
@@ -76,7 +85,9 @@ export class MailService {
         },
       });
     } catch (e) {
-      this.logger.warn(`Journal des envois indisponible : ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(
+        `Journal des envois indisponible : ${e instanceof Error ? e.message : String(e)}`,
+      );
     }
   }
 
@@ -85,13 +96,24 @@ export class MailService {
     const e = await this.prisma.envoiNotification.findUniqueOrThrow({ where: { id: envoiId } });
     if (e.canal !== 'EMAIL' || !e.html || e.tentatives >= MAX_TENTATIVES + 2) return false;
     try {
-      await this.transport.send({ to: e.destinataire, subject: e.sujet ?? '', html: e.html, text: e.contenu });
-      await this.prisma.envoiNotification.update({ where: { id: envoiId }, data: { statut: 'ENVOYE', erreur: null, html: null, tentatives: { increment: 1 } } });
+      await this.transport.send({
+        to: e.destinataire,
+        subject: e.sujet ?? '',
+        html: e.html,
+        text: e.contenu,
+      });
+      await this.prisma.envoiNotification.update({
+        where: { id: envoiId },
+        data: { statut: 'ENVOYE', erreur: null, html: null, tentatives: { increment: 1 } },
+      });
       return true;
     } catch (err) {
       await this.prisma.envoiNotification.update({
         where: { id: envoiId },
-        data: { erreur: (err instanceof Error ? err.message : String(err)).slice(0, 1000), tentatives: { increment: 1 } },
+        data: {
+          erreur: (err instanceof Error ? err.message : String(err)).slice(0, 1000),
+          tentatives: { increment: 1 },
+        },
       });
       return false;
     }

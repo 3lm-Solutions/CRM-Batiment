@@ -20,9 +20,9 @@ describe('AuthService.forgotPassword', () => {
       hashResetCode: jest.fn().mockReturnValue('hash'),
     };
     const mail = {
-      send: jest.fn().mockImplementation(async () => {
+      send: jest.fn().mockImplementation(() => {
         ordre.push('email');
-        return true;
+        return Promise.resolve(true);
       }),
     };
     const service = new AuthService(

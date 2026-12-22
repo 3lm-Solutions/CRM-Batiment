@@ -28,7 +28,7 @@ export function layout(title: string, bodyHtml: string): string {
       <h1 style="margin:0 0 24px;font-size:20px;color:#1f3a5f;">${escapeHtml(title)}</h1>
       ${bodyHtml}
       <p style="margin-top:32px;font-size:12px;color:#6b7280;">
-        Cet email a été envoyé automatiquement par CRM Bâtiment. Merci de ne pas y répondre.
+        Cet email a été envoyé automatiquement par BÂTLIA. Merci de ne pas y répondre.
       </p>
     </div>
   </body>

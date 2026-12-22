@@ -32,7 +32,13 @@ export class ClientNotifierService {
   }): Promise<{ email: boolean; whatsapp: boolean }> {
     const c = await this.prisma.client.findUnique({
       where: { id: p.clientId },
-      select: { email: true, telephone: true, canalPrefere: true, consentementWhatsapp: true, archivedAt: true },
+      select: {
+        email: true,
+        telephone: true,
+        canalPrefere: true,
+        consentementWhatsapp: true,
+        archivedAt: true,
+      },
     });
     if (!c || c.archivedAt) return { email: false, whatsapp: false };
     const meta = { companyId: p.companyId, evenement: p.evenement, ticketId: p.ticketId };
@@ -42,17 +48,34 @@ export class ClientNotifierService {
     if (veutWa && p.whatsapp && c.telephone) {
       if (!c.consentementWhatsapp) {
         await this.prisma.envoiNotification.create({
-          data: { ...meta, canal: 'WHATSAPP', destinataire: c.telephone, contenu: '—', statut: 'SANS_CONSENTEMENT', ticketId: p.ticketId ?? null },
+          data: {
+            ...meta,
+            canal: 'WHATSAPP',
+            destinataire: c.telephone,
+            contenu: '—',
+            statut: 'SANS_CONSENTEMENT',
+            ticketId: p.ticketId ?? null,
+          },
         });
       } else {
-        const r = await this.whatsapp.envoyer({ companyId: p.companyId, telephone: c.telephone, evenement: p.evenement, params: p.whatsapp, ticketId: p.ticketId });
+        const r = await this.whatsapp.envoyer({
+          companyId: p.companyId,
+          telephone: c.telephone,
+          evenement: p.evenement,
+          params: p.whatsapp,
+          ticketId: p.ticketId,
+        });
         whatsapp = r.statut === 'ENVOYE';
       }
     }
     // Email: always unless WhatsApp alone was asked for and delivered
     const email =
       c.email && !(c.canalPrefere === 'WHATSAPP' && whatsapp)
-        ? await this.mail.send(c.email, await this.personnaliser(p.companyId, p.evenement, p.mail, p.whatsapp), meta)
+        ? await this.mail.send(
+            c.email,
+            await this.personnaliser(p.companyId, p.evenement, p.mail, p.whatsapp),
+            meta,
+          )
         : false;
     return { email, whatsapp };
   }
@@ -61,8 +84,15 @@ export class ClientNotifierService {
    * CDC SAV 6: the company may rewrite the email of an event (« Modèles » screen, code MAIL_<EVENT>).
    * {{1}}, {{2}}… are the same variables as the WhatsApp message. No custom text → the standard email.
    */
-  private async personnaliser(companyId: number, evenement: string, standard: RenderedMail, vars: string[] = []): Promise<RenderedMail> {
-    const m = await this.prisma.modeleMessage.findUnique({ where: { companyId_code: { companyId, code: `MAIL_${evenement}` } } });
+  private async personnaliser(
+    companyId: number,
+    evenement: string,
+    standard: RenderedMail,
+    vars: string[] = [],
+  ): Promise<RenderedMail> {
+    const m = await this.prisma.modeleMessage.findUnique({
+      where: { companyId_code: { companyId, code: `MAIL_${evenement}` } },
+    });
     if (!m?.sujet || !m.corps.trim()) return standard;
     return rendreModeleEmail(m.sujet, m.corps, vars);
   }
@@ -70,12 +100,16 @@ export class ClientNotifierService {
 
 /** {{n}} → nth variable (unknown ones are left empty); the body becomes paragraphs. */
 export function rendreModeleEmail(sujet: string, corps: string, vars: string[]): RenderedMail {
-  const r = (s: string) => s.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n: string) => vars[Number(n) - 1] ?? '');
+  const r = (s: string) =>
+    s.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n: string) => vars[Number(n) - 1] ?? '');
   const subject = r(sujet).replace(/\s+/g, ' ').trim();
   const text = r(corps).trim();
   const html = layout(
     subject,
-    text.split(/\n\s*\n/).map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`).join('\n'),
+    text
+      .split(/\n\s*\n/)
+      .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+      .join('\n'),
   );
   return { subject, html, text };
 }

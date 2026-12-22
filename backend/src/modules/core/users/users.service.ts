@@ -15,6 +15,7 @@ import { PasswordService } from '../auth/password.service';
 import { MailService } from '../mail/mail.service';
 import { accountCreatedMail, temporaryPasswordResetMail } from '../mail/templates/auth.templates';
 import { CreateUserDto, QueryUsersDto, UpdateUserDto, UserOptionsQueryDto } from './dto/users.dto';
+import { type LienPortail, lienPortailDemande } from './portail-lien';
 
 export const USER_SELECT = {
   id: true,
@@ -97,17 +98,23 @@ export class UsersService {
   }
 
   async create(admin: AuthUser, dto: CreateUserDto) {
+    const { fournisseurId, sousTraitantId, ...data } = dto;
+    const lien = await this.lienPortail(admin.companyId, dto.role, {
+      fournisseurId,
+      sousTraitantId,
+    });
     const temporaryPassword = this.passwords.generateTemporaryPassword();
+    const password = await this.passwords.hash(temporaryPassword);
 
+    // Account and link together, or nothing: never a portal account without its record.
     // Email already used -> P2002 -> 409 DUPLICATE (global filter)
-    const user = await this.prisma.user.create({
-      data: {
-        ...dto,
-        companyId: admin.companyId,
-        password: await this.passwords.hash(temporaryPassword),
-        mustChangePassword: true,
-      },
-      select: USER_SELECT,
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: { ...data, companyId: admin.companyId, password, mustChangePassword: true },
+        select: USER_SELECT,
+      });
+      await this.appliquerLien(tx, lien, created.id);
+      return created;
     });
 
     const emailSent = await this.mail.send(
@@ -121,8 +128,18 @@ export class UsersService {
 
   async update(admin: AuthUser, id: number, dto: UpdateUserDto) {
     const target = await this.findOne(admin, id);
+    const { fournisseurId, sousTraitantId, ...data } = dto;
+    const changeDeRole = !!dto.role && dto.role !== target.role;
+    let lien: LienPortail = null;
 
-    if (dto.role && dto.role !== target.role) {
+    if (!changeDeRole && (fournisseurId || sousTraitantId)) {
+      throw new BusinessException(
+        'LIEN_PORTAIL_INVALIDE',
+        'Pour changer la fiche liée à ce compte, passez par la page Fournisseurs ou Sous-traitants.',
+      );
+    }
+
+    if (changeDeRole) {
       if (target.id === admin.id) {
         throw new BusinessException(
           'PROPRE_ROLE',
@@ -133,7 +150,43 @@ export class UsersService {
         await this.ensureAnotherActiveAdmin(admin.companyId, target.id);
     }
 
-    return this.prisma.user.update({ where: { id }, data: dto, select: USER_SELECT });
+    if (changeDeRole) {
+      // A linked portal account keeps its role: otherwise the supplier / subcontractor would stay
+      // linked to an office account and its portal would be lost without any warning.
+      const lie = await this.ficheLiee(id);
+      if (lie) {
+        throw new BusinessException(
+          'COMPTE_PORTAIL_LIE',
+          `Ce compte est lié au ${lie.type} « ${lie.nom} ». Déliez-le d’abord depuis la page ${lie.page}, puis changez son rôle.`,
+        );
+      }
+      lien = await this.lienPortail(admin.companyId, dto.role!, { fournisseurId, sousTraitantId });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({ where: { id }, data, select: USER_SELECT });
+      await this.appliquerLien(tx, lien, id);
+      return updated;
+    });
+  }
+
+  /**
+   * Active portal accounts without their supplier / subcontractor record: they open an empty
+   * portal. Shown to the admin so he can link them (or deactivate them).
+   */
+  sansPortail(admin: AuthUser) {
+    return this.prisma.user.findMany({
+      where: {
+        companyId: admin.companyId,
+        actif: true,
+        OR: [
+          { role: Role.FOURNISSEUR, profilFournisseur: null },
+          { role: Role.SOUS_TRAITANT, profilSousTraitant: null },
+        ],
+      },
+      select: USER_SELECT,
+      orderBy: [{ nom: 'asc' }, { prenom: 'asc' }],
+    });
   }
 
   async deactivate(admin: AuthUser, id: number) {
@@ -205,6 +258,70 @@ export class UsersService {
   }
 
   // ── helpers ─────────────────────────────────────────────────────────────
+
+  /** Link required by the role, checked against the company's records (exists, still free). */
+  private async lienPortail(
+    companyId: number,
+    role: Role,
+    ids: { fournisseurId?: number; sousTraitantId?: number },
+  ): Promise<LienPortail> {
+    const r = lienPortailDemande(role, ids);
+    if (r.erreur) throw new BusinessException(r.erreur.code, r.erreur.message);
+    const lien = r.lien ?? null;
+    if (!lien) return null;
+
+    const fiche =
+      lien.type === 'fournisseur'
+        ? await this.prisma.fournisseur.findFirst({
+            where: { id: lien.id, companyId },
+            select: { nom: true, userId: true },
+          })
+        : await this.prisma.sousTraitant.findFirst({
+            where: { id: lien.id, companyId },
+            select: { nom: true, userId: true },
+          });
+    const libelle = lien.type === 'fournisseur' ? 'fournisseur' : 'sous-traitant';
+    if (!fiche) throw new NotFoundException(`Ce ${libelle} est introuvable.`);
+    if (fiche.userId) {
+      throw new BusinessException(
+        'COMPTE_DEJA_LIE',
+        `Le ${libelle} « ${fiche.nom} » a déjà un compte de portail. Déliez-le d’abord, ou choisissez un autre ${libelle}.`,
+      );
+    }
+    return lien;
+  }
+
+  private async appliquerLien(tx: Prisma.TransactionClient, lien: LienPortail, userId: number) {
+    if (!lien) return;
+    // Conditional (userId still null): two admins linking the same record at once → one wins
+    const { count } =
+      lien.type === 'fournisseur'
+        ? await tx.fournisseur.updateMany({
+            where: { id: lien.id, userId: null },
+            data: { userId },
+          })
+        : await tx.sousTraitant.updateMany({
+            where: { id: lien.id, userId: null },
+            data: { userId },
+          });
+    if (!count) {
+      throw new BusinessException(
+        'COMPTE_DEJA_LIE',
+        'Cette fiche vient d’être liée à un autre compte. Rechargez et choisissez-en une autre.',
+      );
+    }
+  }
+
+  /** Supplier / subcontractor record this account is linked to, if any. */
+  private async ficheLiee(userId: number) {
+    const [f, st] = await Promise.all([
+      this.prisma.fournisseur.findFirst({ where: { userId }, select: { nom: true } }),
+      this.prisma.sousTraitant.findFirst({ where: { userId }, select: { nom: true } }),
+    ]);
+    if (f) return { type: 'fournisseur', nom: f.nom, page: 'Fournisseurs' };
+    if (st) return { type: 'sous-traitant', nom: st.nom, page: 'Sous-traitants' };
+    return null;
+  }
 
   private async ensureAnotherActiveAdmin(companyId: number, excludedId: number): Promise<void> {
     const others = await this.prisma.user.count({

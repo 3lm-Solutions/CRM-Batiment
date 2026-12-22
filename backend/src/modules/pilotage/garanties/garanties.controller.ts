@@ -62,7 +62,9 @@ export class GarantiesController {
 
   @Roles(...GARANTIES_ECRITURE)
   @Post('chantiers/:id/garanties/legales')
-  @ApiOperation({ summary: 'Crée parfait achèvement, biennale et décennale à partir de la réception' })
+  @ApiOperation({
+    summary: 'Crée parfait achèvement, biennale et décennale à partir de la réception',
+  })
   genererLegales(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -73,7 +75,11 @@ export class GarantiesController {
 
   @Roles(...GARANTIES_ECRITURE)
   @Patch('garanties/:id')
-  updateGarantie(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGarantieDto) {
+  updateGarantie(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateGarantieDto,
+  ) {
     return this.service.updateGarantie(user, id, dto);
   }
 
@@ -128,7 +134,11 @@ export class GarantiesController {
 
   @Roles(...SAV_ACCES)
   @Patch('reserves/:id')
-  updateReserve(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateReserveDto) {
+  updateReserve(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateReserveDto,
+  ) {
     return this.service.updateReserve(user, id, dto);
   }
 
@@ -164,7 +174,11 @@ export class GarantiesController {
   @Roles(...SAV_ACCES)
   @Post('reserves/:id/lever')
   @HttpCode(HttpStatus.OK)
-  lever(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: LeverReserveDto) {
+  lever(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: LeverReserveDto,
+  ) {
     return this.service.lever(user, id, dto);
   }
 
@@ -186,8 +200,14 @@ export class GarantiesController {
   @Roles(...DECISION)
   @Post('sav/:id/garantie')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Décision du responsable SAV : couvert ou hors garantie, avec justification' })
-  decider(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: DecisionGarantieDto) {
+  @ApiOperation({
+    summary: 'Décision du responsable SAV : couvert ou hors garantie, avec justification',
+  })
+  decider(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: DecisionGarantieDto,
+  ) {
     return this.service.decider(user, id, dto);
   }
 }
