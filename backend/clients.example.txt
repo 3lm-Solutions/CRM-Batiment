@@ -1,0 +1,6 @@
+# Bases des clients pour « pnpm db:deploy:clients » (option 2 : une base par client).
+# 1. Copier ce fichier en clients.local.txt (jamais dans Git : il contient des mots de passe).
+# 2. Une ligne par client : nom, espace, URL DIRECTE de la base (port 5432, pas le pool 6543).
+# Lignes vides et lignes commençant par # ignorées.
+client1  postgresql://postgres:***@hote-client1:5432/postgres
+client2  postgresql://postgres:***@hote-client2:5432/postgres

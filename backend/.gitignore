@@ -27,3 +27,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Liste des bases des clients (mots de passe) : scripts/migrer-clients.mjs
+clients.local.txt

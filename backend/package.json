@@ -25,6 +25,7 @@
     "test:e2e": "prisma generate && node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand --forceExit",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy && prisma generate",
+    "db:deploy:clients": "node scripts/migrer-clients.mjs",
     "db:seed": "prisma generate && prisma db seed",
     "db:seed:prod": "prisma generate && tsx prisma/seed/production.ts",
     "db:reset": "prisma migrate reset",
